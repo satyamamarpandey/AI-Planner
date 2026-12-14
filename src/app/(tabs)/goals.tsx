@@ -6,7 +6,7 @@ import { Btn, Chip, Empty, Field, Glass, IconBtn, Progress, Row, SectionHeader, 
 import { Ring, WeekDots } from '../../components/widgets';
 import { useT, type TKey } from '../../i18n';
 import { askCoach, hasAI, PROMPTS } from '../../lib/assistant';
-import { addDaysKey, todayKey, weekKeys } from '../../lib/date';
+import { addDaysKey, nowMs, todayKey, weekKeys } from '../../lib/date';
 import { syncSystemNotifications } from '../../lib/notifications';
 import { haptic } from '../../lib/tasks';
 import type { Goal, GoalArea, Habit } from '../../lib/types';
@@ -36,8 +36,7 @@ function habitStreak(h: Habit) {
 }
 
 const resyncHabits = () => {
-  const d = useData.getState().data!;
-  syncSystemNotifications(d.settings, d.habits, d.systemNotifIds).then((ids) => useData.getState().setSystemNotifIds(ids));
+  syncSystemNotifications();
 };
 
 export default function Goals() {
@@ -111,7 +110,7 @@ function GoalCard({ goal, onEdit }: { goal: Goal; onEdit: () => void }) {
   const linked = allTasks.filter((x) => x.goalId === goal.id);
   const [open, setOpen] = useState(false);
   const p = goalProgress(goal);
-  const daysLeft = goal.targetDate ? Math.ceil((new Date(goal.targetDate).getTime() - Date.now()) / 86400000) : null;
+  const daysLeft = goal.targetDate ? Math.ceil((new Date(goal.targetDate).getTime() - nowMs()) / 86400000) : null;
   return (
     <Glass style={{ gap: 10 }} onPress={() => setOpen(!open)}>
       <Row>

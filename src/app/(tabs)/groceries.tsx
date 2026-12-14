@@ -77,7 +77,7 @@ export default function Groceries() {
 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: c.inputBg, borderRadius: radius.pill, borderWidth: 1, borderColor: c.border, paddingLeft: 16, paddingRight: 6, paddingVertical: 5 }}>
         <Text style={{ fontSize: 16 }}>🛒</Text>
-        <TextInput value={text} onChangeText={setText} placeholder={t('addItems')} placeholderTextColor={c.faint} style={{ flex: 1, color: c.text, fontSize: 15, minHeight: 40 }} onSubmitEditing={() => add(text)} submitBehavior="submit" />
+        <TextInput value={text} onChangeText={setText} placeholder={t('addItems')} placeholderTextColor={c.faint} style={{ flex: 1, minWidth: 0, color: c.text, fontSize: 15, minHeight: 40 }} onSubmitEditing={() => add(text)} submitBehavior="submit" />
         {text ? <IconBtn name="arrow-up" size={18} active onPress={() => add(text)} label={t('add')} /> : null}
         <MicButton size={18} onText={add} />
       </View>

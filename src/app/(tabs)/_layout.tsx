@@ -1,10 +1,11 @@
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Tabs } from 'expo-router';
-import React from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Logo } from '../../components/AuthForm';
+import { JarvisButton, WakeWordListener } from '../../components/Jarvis';
 import { Icon, type IconName, Txt } from '../../components/ui';
 import { useT, type TKey } from '../../i18n';
 import { haptic } from '../../lib/tasks';
@@ -45,19 +46,42 @@ type BarProps = Parameters<NonNullable<React.ComponentProps<typeof Tabs>['tabBar
 const WIDE = 900;
 
 export default function TabsLayout() {
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const theme = useData((s) => s.data?.settings.theme);
   const wide = width >= WIDE;
   const top = wide && theme === 'pearl';
+  const insets = useSafeAreaInsets();
+  const kb = useKeyboardVisible();
+  const compact = height < 500;
+  // Phone: float above the bottom tab bar. Wide: bottom-right corner.
+  const barH = compact ? 48 : 66;
+  const fabBottom = wide || kb ? insets.bottom + 24 : Math.max(insets.bottom, 10) + barH + 12;
   return (
-    <Tabs
-      tabBar={(p) => (!wide ? <BottomBar {...p} /> : top ? <TopBar {...p} /> : <SideBar {...p} />)}
-      screenOptions={{ headerShown: false, tabBarPosition: !wide ? 'bottom' : top ? 'top' : 'left', sceneStyle: { backgroundColor: 'transparent' } }}>
-      {Object.keys(ALL).map((n) => (
-        <Tabs.Screen key={n} name={n} />
-      ))}
-    </Tabs>
+    <View style={{ flex: 1 }}>
+      <Tabs
+        tabBar={(p) => (!wide ? kb && Platform.OS !== 'web' ? null : <BottomBar {...p} compact={compact} /> : top ? <TopBar {...p} /> : <SideBar {...p} />)}
+        screenOptions={{ headerShown: false, tabBarPosition: !wide ? 'bottom' : top ? 'top' : 'left', sceneStyle: { backgroundColor: 'transparent' } }}>
+        {Object.keys(ALL).map((n) => (
+          <Tabs.Screen key={n} name={n} />
+        ))}
+      </Tabs>
+      <JarvisButton bottom={fabBottom} right={(wide ? 28 : 16) + insets.right} />
+      <WakeWordListener />
+    </View>
   );
+}
+
+function useKeyboardVisible() {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const a = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => setShown(true));
+    const b = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setShown(false));
+    return () => {
+      a.remove();
+      b.remove();
+    };
+  }, []);
+  return shown;
 }
 
 function useNav(p: BarProps) {
@@ -69,40 +93,46 @@ function useNav(p: BarProps) {
   };
 }
 
-function BottomBar(p: BarProps) {
+function BottomBar({ compact, ...p }: BarProps & { compact?: boolean }) {
   const c = useTheme();
   const t = useT();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const go = useNav(p);
   const current = p.state.routes[p.state.index]?.name;
   const active = LIFE_CHILDREN.includes(current) ? 'life' : current;
   const content = (
-    <View style={{ flexDirection: 'row', paddingVertical: 8, paddingHorizontal: 6 }}>
+    <View style={{ flexDirection: 'row', paddingVertical: compact ? 4 : 8, paddingHorizontal: 6 }}>
       {PHONE.map((n) => {
         const tb = ALL[n];
         const on = active === n;
         return (
-          <Pressable key={n} onPress={() => go(n)} style={{ flex: 1, alignItems: 'center', gap: 3, paddingVertical: 4 }} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={t(tb.label)}>
-            <View style={{ paddingHorizontal: 16, paddingVertical: 5, borderRadius: 999, backgroundColor: on ? c.activeBg : 'transparent' }}>
+          <Pressable key={n} onPress={() => go(n)} style={{ flex: 1, minWidth: 0, alignItems: 'center', gap: 3, paddingVertical: 4, minHeight: 44, justifyContent: 'center' }} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={t(tb.label)}>
+            <View style={{ paddingHorizontal: width < 360 ? 10 : 16, paddingVertical: 5, borderRadius: 999, backgroundColor: on ? c.activeBg : 'transparent' }}>
               <Icon name={on ? tb.iconOn : tb.icon} size={21} color={on ? c.onActive : c.sub} />
             </View>
-            <Text style={{ fontSize: 10.5, fontWeight: on ? '700' : '500', color: on ? c.text : c.sub }} numberOfLines={1}>
-              {t(tb.label)}
-            </Text>
+            {compact ? null : (
+              <Text style={{ fontSize: 10.5, fontWeight: on ? '700' : '500', color: on ? c.text : c.sub }} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+                {t(tb.label)}
+              </Text>
+            )}
           </Pressable>
         );
       })}
     </View>
   );
   return (
-    <View style={{ position: 'absolute', left: 12, right: 12, bottom: Math.max(insets.bottom, 10), borderRadius: 28, overflow: 'hidden', borderWidth: 1, borderColor: c.border, maxWidth: 640, alignSelf: 'center', width: '94%' }}>
-      {Platform.OS === 'ios' ? (
-        <BlurView intensity={40} tint={c.dark ? 'dark' : 'light'}>
-          {content}
-        </BlurView>
-      ) : (
-        <View style={{ backgroundColor: c.bar }}>{content}</View>
-      )}
+    // Full-width wrapper so the pill is truly centred (absolute + alignSelf alone drifts on some widths).
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: Math.max(insets.bottom, compact ? 6 : 10), alignItems: 'center', paddingLeft: insets.left + 12, paddingRight: insets.right + 12 }}>
+      <View style={{ width: '100%', maxWidth: 640, borderRadius: 28, overflow: 'hidden', borderWidth: 1, borderColor: c.border }}>
+        {Platform.OS === 'ios' ? (
+          <BlurView intensity={40} tint={c.dark ? 'dark' : 'light'}>
+            {content}
+          </BlurView>
+        ) : (
+          <View style={{ backgroundColor: c.bar }}>{content}</View>
+        )}
+      </View>
     </View>
   );
 }
@@ -114,7 +144,7 @@ function SideBar(p: BarProps) {
   const go = useNav(p);
   const active = p.state.routes[p.state.index]?.name;
   return (
-    <View style={{ width: 220, padding: 14, paddingTop: insets.top + 14, paddingBottom: insets.bottom + 14 }}>
+    <View style={{ width: 220 + insets.left, padding: 14, paddingLeft: insets.left + 14, paddingTop: insets.top + 14, paddingBottom: insets.bottom + 14 }}>
       <View style={{ flex: 1, borderRadius: 28, borderWidth: 1, borderColor: c.border, overflow: 'hidden', padding: 14, gap: 4 }}>
         <LinearGradient colors={c.sidebar} style={StyleSheet.absoluteFill} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 }}>
@@ -142,7 +172,9 @@ function SideBar(p: BarProps) {
                   backgroundColor: on ? c.activeBg : pressed ? c.card : 'transparent',
                 })}>
                 <Icon name={on ? tb.iconOn : tb.icon} size={18} color={on ? c.onActive : c.sub} />
-                <Text style={{ color: on ? c.onActive : c.sub, fontWeight: on ? '700' : '500', fontSize: 14 }}>{t(tb.label)}</Text>
+                <Text style={{ color: on ? c.onActive : c.sub, fontWeight: on ? '700' : '500', fontSize: 14, flexShrink: 1 }} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+                  {t(tb.label)}
+                </Text>
               </Pressable>
             );
           })}
@@ -161,7 +193,7 @@ function TopBar(p: BarProps) {
   const user = useAuth((s) => s.user);
   const active = p.state.routes[p.state.index]?.name;
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: 4 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: 4, width: '100%', maxWidth: 1100, alignSelf: 'center' }}>
       <Pressable onPress={() => go('me')} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: c.cardStrong, borderWidth: 1, borderColor: c.border, alignItems: 'center', justifyContent: 'center' }}>
         <Txt v="h3">{user?.name?.slice(0, 1).toUpperCase() ?? '🪐'}</Txt>
       </Pressable>

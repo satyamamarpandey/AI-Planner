@@ -1,7 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MicButton } from '../../components/tasks';
 import { Backdrop, Btn, Chip, IconBtn, Row, Txt } from '../../components/ui';
@@ -78,8 +78,8 @@ export default function CoachChat() {
   return (
     <View style={{ flex: 1 }}>
       <Backdrop />
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <Row style={{ paddingTop: insets.top + 8, paddingHorizontal: 14, paddingBottom: 10 }}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+        <Row style={{ paddingTop: insets.top + 8, paddingLeft: insets.left + 14, paddingRight: insets.right + 14, paddingBottom: 10 }}>
           <IconBtn name="chevron-back" size={18} onPress={() => router.back()} />
           <LinearGradient colors={coach.colors} style={{ width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' }}>
             <Text style={{ fontSize: 20 }}>{coach.emoji}</Text>
@@ -125,7 +125,7 @@ export default function CoachChat() {
           ))}
         </ScrollView>
 
-        <Row style={{ paddingHorizontal: 14, paddingBottom: insets.bottom + 10, paddingTop: 4, maxWidth: 820, width: '100%', alignSelf: 'center' }}>
+        <Row style={{ paddingLeft: insets.left + 14, paddingRight: insets.right + 14, paddingBottom: insets.bottom + 10, paddingTop: 4, maxWidth: 820, width: '100%', alignSelf: 'center' }}>
           <View style={{ flex: 1, flexDirection: 'row', alignItems: 'flex-end', backgroundColor: c.inputBg, borderRadius: 24, borderWidth: 1, borderColor: c.border, paddingHorizontal: 14 }}>
             <TextInput
               value={text}
@@ -133,7 +133,7 @@ export default function CoachChat() {
               placeholder={t('askAnything')}
               placeholderTextColor={c.faint}
               multiline
-              style={{ flex: 1, color: c.text, fontSize: 15, minHeight: 46, maxHeight: 140, paddingVertical: 12 }}
+              style={{ flex: 1, minWidth: 0, color: c.text, fontSize: 15, minHeight: 46, maxHeight: 140, paddingVertical: 12 }}
             />
           </View>
           {text.trim() ? <IconBtn name="arrow-up" size={20} active onPress={() => send(text)} label={t('add')} /> : <MicButton size={20} onText={(s) => send(s, true)} />}

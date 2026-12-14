@@ -2,12 +2,12 @@ import { useKeepAwake } from 'expo-keep-awake';
 import * as Notifications from 'expo-notifications';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { AppState, Platform, ScrollView, View } from 'react-native';
+import { AppState, Platform, ScrollView, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Backdrop, Btn, Chip, IconBtn, Row, Segmented, Txt } from '../components/ui';
 import { DotDigits, Ring } from '../components/widgets';
 import { useT } from '../i18n';
-import { todayKey } from '../lib/date';
+import { nowMs, todayKey } from '../lib/date';
 import { ensurePermission } from '../lib/notifications';
 import { haptic, toggleTask } from '../lib/tasks';
 import { useData } from '../store/data';
@@ -20,6 +20,7 @@ export default function Focus() {
   const t = useT();
   const c = useTheme();
   const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
   const params = useLocalSearchParams<{ taskId?: string; minutes?: string }>();
   const pomo = useData((s) => s.data!.settings.pomodoro);
   const allTasks = useData((s) => s.data!.tasks);
@@ -56,9 +57,9 @@ export default function Focus() {
 
   const start = async () => {
     haptic();
-    const end = Date.now() + left * 1000;
+    const end = nowMs() + left * 1000;
     setEndAt(end);
-    if (mode === 'focus' && startedAt.current == null) startedAt.current = Date.now();
+    if (mode === 'focus' && startedAt.current == null) startedAt.current = nowMs();
     if (Platform.OS !== 'web' && (await ensurePermission())) {
       notifId.current = await Notifications.scheduleNotificationAsync({
         content: { title: mode === 'focus' ? '🎯 ' + t('focusDone') : '☕ ' + t('breakDone'), body: task?.title ?? '', sound: true },
@@ -69,7 +70,7 @@ export default function Focus() {
 
   const pause = () => {
     cancelNotif();
-    if (endAt) setLeft(Math.max(0, Math.round((endAt - Date.now()) / 1000)));
+    if (endAt) setLeft(Math.max(0, Math.round((endAt - nowMs()) / 1000)));
     setEndAt(null);
   };
 
@@ -78,7 +79,7 @@ export default function Focus() {
     setEndAt(null);
     if (mode === 'focus') {
       const mins = Math.round((total - (completed ? 0 : left)) / 60);
-      if (mins >= 1) logFocus({ taskId, startedAt: new Date(startedAt.current ?? Date.now()).toISOString(), minutes: mins });
+      if (mins >= 1) logFocus({ taskId, startedAt: new Date(startedAt.current ?? nowMs()).toISOString(), minutes: mins });
       startedAt.current = null;
       haptic('success');
       const next: Mode = round % pomo.rounds === 0 ? 'long' : 'short';
@@ -93,7 +94,7 @@ export default function Focus() {
   useEffect(() => {
     if (!endAt) return;
     const tick = () => {
-      const s = Math.max(0, Math.round((endAt - Date.now()) / 1000));
+      const s = Math.max(0, Math.round((endAt - nowMs()) / 1000));
       setLeft(s);
       if (s <= 0) finish(true);
     };
@@ -111,11 +112,12 @@ export default function Focus() {
   const mm = String(Math.floor(left / 60)).padStart(2, '0');
   const ss = String(left % 60).padStart(2, '0');
   const modeColor = mode === 'focus' ? c.accent2 : c.good;
+  const ringSize = Math.round(Math.max(160, Math.min(280, width - 40, height * 0.45)));
 
   return (
     <View style={{ flex: 1 }}>
       <Backdrop />
-      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 10, paddingBottom: insets.bottom + 24, paddingHorizontal: 20, gap: 22, alignItems: 'center', maxWidth: 640, width: '100%', alignSelf: 'center' }}>
+      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 10, paddingBottom: insets.bottom + 24, paddingLeft: insets.left + 20, paddingRight: insets.right + 20, gap: 22, alignItems: 'center', maxWidth: 640, width: '100%', alignSelf: 'center' }}>
         <Row style={{ alignSelf: 'stretch', justifyContent: 'space-between' }}>
           <IconBtn name="chevron-down" size={20} onPress={() => { if (running) pause(); router.back(); }} label={t('close')} />
           <Txt v="caption">{t('minutesFocused', { n: focusToday })}</Txt>
@@ -135,7 +137,7 @@ export default function Focus() {
             ]}
           />
         </View>
-        <Ring value={1 - left / Math.max(1, total)} size={280} stroke={14} color={modeColor}>
+        <Ring value={1 - left / Math.max(1, total)} size={ringSize} stroke={ringSize < 220 ? 10 : 14} color={modeColor}>
           <View style={{ alignItems: 'center', gap: 12 }}>
             <DotDigits value={`${mm}:${ss}`} dot={6} color={c.text} />
             <Txt v="caption">{t('round', { a: ((round - 1) % pomo.rounds) + 1, b: pomo.rounds })}</Txt>

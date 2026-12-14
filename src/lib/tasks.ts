@@ -5,7 +5,7 @@
 import * as Haptics from 'expo-haptics';
 import { Platform } from 'react-native';
 import { useData, type NewTask } from '../store/data';
-import { cancelIds, scheduleTask } from './notifications';
+import { cancelIds, scheduleTask, snooze } from './notifications';
 import type { Task } from './types';
 
 const st = () => useData.getState();
@@ -17,10 +17,30 @@ export function haptic(kind: 'light' | 'success' | 'warning' = 'light') {
   else Haptics.notificationAsync(kind === 'success' ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Warning).catch(() => {});
 }
 
-async function reschedule(task: Task) {
-  await cancelIds(task.notifIds);
-  const ids = await scheduleTask(task, lang());
-  st().updateTask(task.id, { notifIds: ids });
+// One queue per task so quick successive edits never leave an orphaned reminder behind.
+const queues = new Map<string, Promise<unknown>>();
+function reschedule(task: Task) {
+  const prev = queues.get(task.id) ?? Promise.resolve();
+  const next = prev.then(async () => {
+    const latest = st().data?.tasks.find((t) => t.id === task.id);
+    if (!latest) return;
+    await cancelIds(latest.notifIds);
+    const ids = await scheduleTask(latest, lang());
+    if (st().data?.tasks.some((t) => t.id === task.id)) st().updateTask(task.id, { notifIds: ids });
+  });
+  const done = next.catch(() => {});
+  queues.set(task.id, done);
+  done.then(() => queues.get(task.id) === done && queues.delete(task.id));
+  return next;
+}
+
+/** Snooze a reminder and remember its id so completing the task cancels it. */
+export async function snoozeTask(taskId: string | undefined, title: string, body: string, minutes = 10) {
+  const id = await snooze(title, body, { taskId, kind: 'task' }, minutes);
+  if (id && taskId) {
+    const t = st().data?.tasks.find((x) => x.id === taskId);
+    if (t) st().updateTask(taskId, { notifIds: [...(t.notifIds ?? []), id] });
+  }
 }
 
 export function createTask(input: NewTask): Task {

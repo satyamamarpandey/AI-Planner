@@ -1,5 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Animated, PanResponder, Text, View, type LayoutChangeEvent } from 'react-native';
 import Svg, { Circle, Defs, G, Line, LinearGradient as SvgGrad, Path, Rect, Stop } from 'react-native-svg';
 import { useTheme } from '../theme';
@@ -146,7 +146,7 @@ function arc(cx: number, cy: number, r: number, a0: number, a1: number) {
 // ---------- Water glass ----------
 export function WaterGlass({ fill, size = 110 }: { fill: number; size?: number }) {
   const c = useTheme();
-  const anim = useRef(new Animated.Value(0)).current;
+  const anim = useState(() => new Animated.Value(0))[0];
   useEffect(() => {
     Animated.spring(anim, { toValue: Math.max(0, Math.min(1, fill)), useNativeDriver: false, friction: 7 }).start();
   }, [fill, anim]);
@@ -257,12 +257,22 @@ export function SwipeToDone({ label, done, onDone, colors }: { label: string; do
   const c = useTheme();
   const [w, setW] = useState(0);
   const knob = 46;
-  const x = useRef(new Animated.Value(0)).current;
+  const x = useState(() => new Animated.Value(0))[0];
   const max = Math.max(0, w - knob - 8);
   useEffect(() => {
     Animated.spring(x, { toValue: done ? max : 0, useNativeDriver: false, friction: 8 }).start();
   }, [done, max, x]);
-  const pan = useRef(
+  const doneRef = useRef(done);
+  const maxRef = useRef(max);
+  const onDoneRef = useRef(onDone);
+  useLayoutEffect(() => {
+    doneRef.current = done;
+    maxRef.current = max;
+    onDoneRef.current = onDone;
+  });
+  // Refs are only read inside the gesture callbacks, never during render.
+  // eslint-disable-next-line react-hooks/refs
+  const [pan] = useState(() =>
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 4,
@@ -278,13 +288,7 @@ export function SwipeToDone({ label, done, onDone, colors }: { label: string; do
         if (next !== doneRef.current) onDoneRef.current(next);
       },
     }),
-  ).current;
-  const doneRef = useRef(done);
-  doneRef.current = done;
-  const maxRef = useRef(max);
-  maxRef.current = max;
-  const onDoneRef = useRef(onDone);
-  onDoneRef.current = onDone;
+  );
   const col = colors ?? ['#f7b6d2', '#f39ac0'];
   return (
     <View

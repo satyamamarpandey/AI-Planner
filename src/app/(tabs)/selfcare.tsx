@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { PageHeader } from '../../components/PageHeader';
 import { Check } from '../../components/tasks';
 import { Btn, Chip, Empty, Field, Glass, Icon, IconBtn, Row, Screen, Segmented, Sheet, Txt } from '../../components/ui';
@@ -62,6 +62,7 @@ export default function SelfCare() {
 }
 
 function Routine() {
+  const narrow = useWindowDimensions().width < 380;
   const t = useT();
   const c = useTheme();
   const days = useData((s) => s.data!.selfcare.days);
@@ -106,10 +107,14 @@ function Routine() {
       </ScrollView>
 
       <Row style={{ justifyContent: 'space-between' }}>
-        <Txt v="h2" style={{ flex: 1 }} numberOfLines={1}>
+        <Txt v="h2" style={{ flex: 1 }} numberOfLines={2}>
           {formatDate(date, t.language.intl, { weekday: 'long' })} · {cur.label}
         </Txt>
-        <Btn small kind="ghost" icon="pencil-outline" title={t('renameDay')} onPress={() => setRename(true)} />
+        {narrow ? (
+          <IconBtn name="pencil-outline" size={16} onPress={() => setRename(true)} label={t('renameDay')} />
+        ) : (
+          <Btn small kind="ghost" icon="pencil-outline" title={t('renameDay')} onPress={() => setRename(true)} />
+        )}
       </Row>
 
       {SECTIONS.map(({ key, label, emoji }) => {
@@ -372,7 +377,7 @@ function ProductSheet({ p, onClose }: { p: Partial<Product>; onClose: () => void
         <View style={{ flex: 1 }}>
           <Field label={t('openedOn')} value={opened} onChangeText={setOpened} placeholder="YYYY-MM-DD" right={<IconBtn name="today-outline" size={16} onPress={() => setOpened(todayKey())} label={t('today')} />} />
         </View>
-        <View style={{ width: 120 }}>
+        <View style={{ flex: 1, minWidth: 0, maxWidth: 140 }}>
           <Field label={t('useWithin')} value={months} onChangeText={setMonths} keyboardType="number-pad" placeholder="12" />
         </View>
       </Row>

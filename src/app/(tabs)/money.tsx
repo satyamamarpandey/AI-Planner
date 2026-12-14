@@ -232,10 +232,10 @@ function SpendingCard({ month, f, cur }: { month: string; f: (n: number) => stri
     <Glass style={{ gap: 10 }}>
       <Txt v="h3">💳 {t('spending')}</Txt>
       <Row>
-        <View style={{ width: 130 }}>
+        <View style={{ flex: 2, minWidth: 0 }}>
           <Field label={t('amount')} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder={`${cur}0`} />
         </View>
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 3, minWidth: 0 }}>
           <Field label={t('whatFor')} value={note} onChangeText={setNote} onSubmitEditing={add} />
         </View>
       </Row>
@@ -318,7 +318,7 @@ function BillSheet({ b, onClose }: { b: Partial<Bill>; onClose: () => void }) {
         <View style={{ flex: 1 }}>
           <Field label={t('amount')} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
         </View>
-        <View style={{ width: 120 }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
           <Field label={t('dueDay')} value={due} onChangeText={setDue} keyboardType="number-pad" />
         </View>
       </Row>

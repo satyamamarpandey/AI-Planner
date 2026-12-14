@@ -1,10 +1,13 @@
 import { router } from 'expo-router';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Animated, Pressable, Text, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useT, type TKey } from '../i18n';
 import { askCoach, breakDownTask, hasAI, PROMPTS } from '../lib/assistant';
 import { addDaysKey, todayKey } from '../lib/date';
+import { executeRouted } from '../lib/jarvis';
 import { parseQuickAdd, splitBrainDump } from '../lib/nlp';
+import { routeInput } from '../lib/router';
 import { createTask, editTask, haptic, removeTask, toggleTask } from '../lib/tasks';
 import type { CalendarKind, Repeat, Task } from '../lib/types';
 import { useVoice } from '../lib/voice';
@@ -16,7 +19,7 @@ import { Btn, Chip, Field, Icon, IconBtn, Row, Sheet, Toggle, Txt } from './ui';
 // ---------- Checkbox ----------
 export function Check({ done, onPress, color }: { done: boolean; onPress: () => void; color?: string }) {
   const c = useTheme();
-  const scale = useRef(new Animated.Value(1)).current;
+  const scale = useState(() => new Animated.Value(1))[0];
   return (
     <Pressable
       hitSlop={10}
@@ -108,7 +111,7 @@ export function MicButton({ onText, size = 20, style }: { onText: (text: string)
   const c = useTheme();
   const t = useT();
   const v = useVoice(t.language.speech, onText);
-  const pulse = useRef(new Animated.Value(1)).current;
+  const pulse = useState(() => new Animated.Value(1))[0];
   useEffect(() => {
     if (!v.listening) return;
     const loop = Animated.loop(
@@ -163,7 +166,7 @@ export function QuickAdd({ defaultDate }: { defaultDate?: string | null }) {
         if (r.applied.length) toast(r.applied.join('\n'));
         else toast(r.reply || t('error'));
         setText('');
-      } catch (e: any) {
+      } catch {
         quick(v);
       } finally {
         setBusy(false);
@@ -174,6 +177,16 @@ export function QuickAdd({ defaultDate }: { defaultDate?: string | null }) {
   };
 
   const quick = (v: string) => {
+    // Smart routing: "spent 450 on dinner" → Money, "milk and eggs to groceries" → Groceries, …
+    const r = routeInput(v);
+    if (r.kind !== 'task' && r.kind !== 'stop') {
+      const res = executeRouted(r);
+      toast(res.applied.length ? res.applied.join('\n') : res.reply);
+      if (res.route) router.navigate(res.route as any);
+      if (res.focus) router.push({ pathname: '/focus', params: { taskId: res.focus.taskId ?? '', minutes: String(res.focus.minutes ?? '') } });
+      setText('');
+      return;
+    }
     const parsed = parseQuickAdd(v);
     if (defaultDate !== undefined && !/\d/.test(v) && parsed.date === todayKey()) parsed.date = defaultDate;
     const task = createTask(parsed);
@@ -202,7 +215,8 @@ export function QuickAdd({ defaultDate }: { defaultDate?: string | null }) {
           onChangeText={setText}
           placeholder={t('quickAddPlaceholder')}
           placeholderTextColor={c.faint}
-          style={{ flex: 1, color: c.text, fontSize: 15, minHeight: 40 }}
+          style={{ flex: 1, minWidth: 0, color: c.text, fontSize: 15, minHeight: 40 }}
+          maxFontSizeMultiplier={1.5}
           onSubmitEditing={() => submit(text)}
           returnKeyType="done"
           submitBehavior="submit"
@@ -229,11 +243,18 @@ export function BrainDumpSheet({ visible, onClose }: { visible: boolean; onClose
         toast(r.applied.length ? r.applied.join('\n') : r.reply);
       } else {
         const items = splitBrainDump(text);
+        const log: string[] = [];
         items.forEach((i) => {
-          const p = parseQuickAdd(i);
-          createTask({ ...p, date: /\d|tomorrow|kal|today|aaj/i.test(i) ? p.date : null });
+          // Each line goes where it belongs: groceries, money, notes, rules… or a task.
+          const r = routeInput(i);
+          if (r.kind === 'task') {
+            const p = parseQuickAdd(i);
+            createTask({ ...p, date: /\d|tomorrow|kal|today|aaj/i.test(i) ? p.date : null });
+          } else if (r.kind !== 'query' && r.kind !== 'navigate' && r.kind !== 'stop' && r.kind !== 'focus') {
+            log.push(...executeRouted(r).applied);
+          }
         });
-        toast(`${t('offlineParsed')} · ${items.length}`);
+        toast([`${t('offlineParsed')} · ${items.length}`, ...log].join('\n'));
       }
       setText('');
       onClose();
@@ -273,11 +294,13 @@ export function TaskEditor() {
   const [subText, setSubText] = useState('');
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    if (!editor) return;
+  // Load the form whenever a different task/draft is opened (during render, not in an effect).
+  const [loaded, setLoaded] = useState<typeof editor>(null);
+  if (editor && editor !== loaded) {
+    setLoaded(editor);
     setF(existing ? { ...existing } : { title: '', date: todayKey(), repeat: 'none', calendar: 'personal', subtasks: [], tags: [], important: false, urgent: false, remindBefore: -1, ...editor.draft });
     setSubText('');
-  }, [editor?.id, editor?.draft]); // eslint-disable-line react-hooks/exhaustive-deps
+  }
 
   if (!editor) return null;
   const set = (p: Partial<Task>) => setF((x) => ({ ...x, ...p }));
@@ -329,7 +352,7 @@ export function TaskEditor() {
         {dateChips.map((d) => (
           <Chip key={d.label} label={d.label} active={f.date === d.key} onPress={() => set({ date: d.key })} />
         ))}
-        <Field value={f.date ?? ''} onChangeText={(v) => /^\d{4}-\d{2}-\d{2}$/.test(v) ? set({ date: v }) : setF((x) => ({ ...x, date: v }))} placeholder="YYYY-MM-DD" style={{ width: 120, minHeight: 34 }} />
+        <Field value={f.date ?? ''} onChangeText={(v) => /^\d{4}-\d{2}-\d{2}$/.test(v) ? set({ date: v }) : setF((x) => ({ ...x, date: v }))} placeholder="YYYY-MM-DD" style={{ width: 120, minHeight: 36 }} />
       </Row>
 
       <Txt v="label">{t('time')}</Txt>
@@ -444,8 +467,9 @@ export function TaskEditor() {
 // ---------- Toast ----------
 export function ToastHost() {
   const c = useTheme();
+  const insets = useSafeAreaInsets();
   const toastState = useUI((s) => s.toast);
-  const op = useRef(new Animated.Value(0)).current;
+  const op = useState(() => new Animated.Value(0))[0];
   useEffect(() => {
     if (!toastState) return;
     op.setValue(0);
@@ -461,9 +485,10 @@ export function ToastHost() {
       pointerEvents="none"
       style={{
         position: 'absolute',
-        top: 60,
+        top: insets.top + 8,
         alignSelf: 'center',
-        maxWidth: '90%',
+        maxWidth: '92%',
+        zIndex: 1000,
         opacity: op,
         transform: [{ translateY: op.interpolate({ inputRange: [0, 1], outputRange: [-12, 0] }) }],
         backgroundColor: c.sheet,

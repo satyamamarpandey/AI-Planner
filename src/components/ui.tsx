@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -10,6 +10,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  useWindowDimensions,
   Switch,
   Text,
   TextInput,
@@ -62,15 +63,25 @@ export function Screen({
   padded = true,
   contentStyle,
   refreshControl,
+  tabBar = true,
 }: {
   children: React.ReactNode;
   scroll?: boolean;
   padded?: boolean;
   contentStyle?: StyleProp<ViewStyle>;
   refreshControl?: React.ReactElement<any>;
+  /** Leave room for the floating phone tab bar + assistant button. False for stack screens / modals. */
+  tabBar?: boolean;
 }) {
   const insets = useSafeAreaInsets();
-  const pad: ViewStyle = { paddingTop: insets.top + 12, paddingHorizontal: padded ? 16 : 0, paddingBottom: insets.bottom + 110 };
+  const { width } = useWindowDimensions();
+  const side = padded ? (width < 360 ? 12 : 16) : 0;
+  const pad: ViewStyle = {
+    paddingTop: insets.top + 12,
+    paddingLeft: insets.left + side,
+    paddingRight: insets.right + side,
+    paddingBottom: insets.bottom + (tabBar ? 150 : 28),
+  };
   return (
     <View style={{ flex: 1 }}>
       <Backdrop />
@@ -78,6 +89,8 @@ export function Screen({
         <ScrollView
           contentContainerStyle={[pad, { gap: 14, maxWidth: 1100, width: '100%', alignSelf: 'center' }, contentStyle]}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          automaticallyAdjustKeyboardInsets
           showsVerticalScrollIndicator={false}
           refreshControl={refreshControl}>
           {children}
@@ -103,8 +116,10 @@ export function Txt({ v = 'body', color, style, ...p }: TextProps & { v?: TxtVar
     label: { fontSize: 11, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase', color: c.sub },
     mono: { fontSize: 15, fontVariant: ['tabular-nums'], color: c.text, fontWeight: '600' },
   };
-  return <Text {...p} style={[base[v], color ? { color } : null, style]} />;
+  return <Text maxFontSizeMultiplier={CAP[v]} {...p} style={[base[v], color ? { color } : null, style]} />;
 }
+/** Large text stays accessible but big headings/numbers don't blow up layouts. */
+const CAP: Record<TxtVariant, number> = { hero: 1.25, h1: 1.3, h2: 1.4, h3: 1.5, body: 1.6, sub: 1.6, caption: 1.5, label: 1.3, mono: 1.4 };
 
 export function Glass({
   children,
@@ -174,10 +189,10 @@ export function Btn({
   const h = small ? 36 : 48;
   const fg = kind === 'primary' ? c.onPrimary : kind === 'danger' ? c.danger : c.text;
   const inner = (
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: h, paddingHorizontal: small ? 14 : 20 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: h, paddingVertical: 6, paddingHorizontal: small ? 14 : 20 }}>
       {loading ? <ActivityIndicator color={fg} size="small" /> : icon ? <Icon name={icon} size={small ? 16 : 18} color={fg} /> : null}
       {title ? (
-        <Text style={{ color: fg, fontWeight: '700', fontSize: small ? 13 : 15 }} numberOfLines={1}>
+        <Text style={{ color: fg, fontWeight: '700', fontSize: small ? 13 : 15, flexShrink: 1 }} numberOfLines={1} maxFontSizeMultiplier={1.4}>
           {title}
         </Text>
       ) : null}
@@ -242,12 +257,16 @@ export function Chip({ label, active, onPress, icon, color, small }: { label: st
   return (
     <Pressable
       onPress={onPress}
+      hitSlop={small ? 8 : 4}
+      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityState={{ selected: !!active }}
       style={({ pressed }) => ({
         flexDirection: 'row',
         alignItems: 'center',
         gap: 6,
+        maxWidth: '100%',
         paddingHorizontal: small ? 10 : 12,
-        height: small ? 28 : 34,
+        minHeight: small ? 30 : 36,
         borderRadius: 999,
         borderWidth: 1,
         borderColor: active ? color ?? c.accent : c.border,
@@ -255,7 +274,7 @@ export function Chip({ label, active, onPress, icon, color, small }: { label: st
         opacity: pressed ? 0.75 : 1,
       })}>
       {icon ? isEmoji ? <Text style={{ fontSize: small ? 12 : 14 }}>{icon}</Text> : <Icon name={icon as IconName} size={small ? 13 : 15} color={active ? color ?? c.accent : c.sub} /> : null}
-      <Text style={{ color: active ? c.text : c.sub, fontSize: small ? 12 : 13, fontWeight: '600' }} numberOfLines={1}>
+      <Text style={{ color: active ? c.text : c.sub, fontSize: small ? 12 : 13, fontWeight: '600', flexShrink: 1 }} numberOfLines={1} maxFontSizeMultiplier={1.4}>
         {label}
       </Text>
     </Pressable>
@@ -270,7 +289,8 @@ export function Field({ label, right, style, ...p }: TextInputProps & { label?: 
       <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: c.inputBg, borderRadius: radius.md, borderWidth: 1, borderColor: c.border, paddingHorizontal: 14 }}>
         <TextInput
           placeholderTextColor={c.faint}
-          style={[{ flex: 1, color: c.text, fontSize: 15, minHeight: 46, paddingVertical: 10 }, style]}
+          maxFontSizeMultiplier={1.5}
+          style={[{ flex: 1, minWidth: 0, color: c.text, fontSize: 15, minHeight: 46, paddingVertical: 10 }, style]}
           {...p}
         />
         {right}
@@ -285,7 +305,7 @@ export function Row({ children, style, gap = 10 }: { children: React.ReactNode; 
 
 export function Progress({ value, color, height = 6, track }: { value: number; color?: string; height?: number; track?: string }) {
   const c = useTheme();
-  const anim = useRef(new Animated.Value(0)).current;
+  const anim = useState(() => new Animated.Value(0))[0];
   useEffect(() => {
     Animated.timing(anim, { toValue: Math.max(0, Math.min(1, value)), duration: 450, useNativeDriver: false }).start();
   }, [value, anim]);
@@ -303,8 +323,8 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
       {options.map((o) => {
         const on = o.value === value;
         return (
-          <Pressable key={o.value} onPress={() => onChange(o.value)} style={{ flex: 1, paddingVertical: 8, paddingHorizontal: 6, borderRadius: 999, backgroundColor: on ? c.activeBg : 'transparent', alignItems: 'center' }}>
-            <Text style={{ color: on ? c.onActive : c.sub, fontWeight: on ? '700' : '500', fontSize: 13 }} numberOfLines={1}>
+          <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="button" accessibilityState={{ selected: on }} style={{ flex: 1, minHeight: 38, justifyContent: 'center', paddingVertical: 8, paddingHorizontal: 6, borderRadius: 999, backgroundColor: on ? c.activeBg : 'transparent', alignItems: 'center' }}>
+            <Text style={{ color: on ? c.onActive : c.sub, fontWeight: on ? '700' : '500', fontSize: 13 }} numberOfLines={1} maxFontSizeMultiplier={1.3}>
               {o.label}
             </Text>
           </Pressable>
@@ -343,40 +363,47 @@ export function Stepper({ label, value, onChange, step = 1, min = 0, max = 10000
   );
 }
 
-/** Bottom sheet modal (center dialog on wide screens). */
+/** Bottom sheet modal (centered dialog on tablets / desktop / landscape). */
 export function Sheet({ visible, onClose, children, title, right }: { visible: boolean; onClose: () => void; children: React.ReactNode; title?: string; right?: React.ReactNode }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  const dialog = width >= 768 || (width > height && height < 500);
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <Pressable style={{ flex: 1, backgroundColor: c.overlay }} onPress={onClose} />
+    <Modal visible={visible} transparent animationType={dialog ? 'fade' : 'slide'} onRequestClose={onClose} statusBarTranslucent supportedOrientations={['portrait', 'landscape']}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: dialog ? 'center' : 'flex-end', paddingTop: insets.top + 8, paddingHorizontal: dialog ? 16 : 0 }}>
+        <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: c.overlay }]} onPress={onClose} accessibilityLabel="close" />
         <View
           style={{
-            maxHeight: '92%',
+            maxHeight: dialog ? '90%' : '92%',
             backgroundColor: c.sheet,
-            borderTopLeftRadius: 28,
-            borderTopRightRadius: 28,
+            borderRadius: 28,
+            borderBottomLeftRadius: dialog ? 28 : 0,
+            borderBottomRightRadius: dialog ? 28 : 0,
             borderWidth: 1,
             borderColor: c.border,
-            paddingBottom: insets.bottom + 12,
+            paddingBottom: dialog ? 12 : insets.bottom + 12,
+            paddingLeft: dialog ? 0 : insets.left,
+            paddingRight: dialog ? 0 : insets.right,
             width: '100%',
-            maxWidth: 720,
+            maxWidth: dialog ? 620 : 720,
             alignSelf: 'center',
           }}>
-          <View style={{ alignItems: 'center', paddingTop: 8 }}>
-            <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: c.border }} />
-          </View>
+          {dialog ? null : (
+            <View style={{ alignItems: 'center', paddingTop: 8 }}>
+              <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: c.border }} />
+            </View>
+          )}
           {title ? (
-            <Row style={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 4, justifyContent: 'space-between' }}>
-              <Txt v="h2" style={{ flex: 1 }}>
+            <Row style={{ paddingHorizontal: 20, paddingTop: dialog ? 16 : 10, paddingBottom: 4, justifyContent: 'space-between' }}>
+              <Txt v="h2" style={{ flex: 1 }} numberOfLines={2}>
                 {title}
               </Txt>
               {right}
               <IconBtn name="close" size={18} onPress={onClose} label="close" />
             </Row>
           ) : null}
-          <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }} keyboardShouldPersistTaps="handled">
+          <ScrollView contentContainerStyle={{ padding: width < 360 ? 14 : 20, gap: 14 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
             {children}
           </ScrollView>
         </View>

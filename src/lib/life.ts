@@ -166,11 +166,16 @@ export function summarizeMonth(money: Money, month: string): MonthSummary {
 
 /** Week view: expenses dated in the week + bills due in the week; weekly income = monthly / 4.33. */
 export function summarizeWeek(money: Money, keys: string[]) {
+  // A bill "due on the 31st" falls on the last day of shorter months (30th, 28th/29th in Feb).
+  const dueOn = (k: string, dueDay: number) => {
+    const last = new Date(Number(k.slice(0, 4)), Number(k.slice(5, 7)), 0).getDate();
+    return Number(k.slice(8, 10)) === Math.min(Math.max(1, dueDay), last);
+  };
   const exps = money.expenses.filter((e) => keys.includes(e.date));
-  const bills = money.bills.filter((b) => keys.some((k) => Number(k.slice(8, 10)) === b.dueDay));
+  const bills = money.bills.filter((b) => keys.some((k) => dueOn(k, b.dueDay)));
   const spent = exps.reduce((a, b) => a + b.amount, 0) + bills.reduce((a, b) => a + b.amount, 0);
   const income = money.incomes.reduce((a, b) => a + b.amount, 0) / 4.33;
-  const byDay = keys.map((k) => exps.filter((e) => e.date === k).reduce((a, b) => a + b.amount, 0) + money.bills.filter((b) => Number(k.slice(8, 10)) === b.dueDay).reduce((a, b) => a + b.amount, 0));
+  const byDay = keys.map((k) => exps.filter((e) => e.date === k).reduce((a, b) => a + b.amount, 0) + money.bills.filter((b) => dueOn(k, b.dueDay)).reduce((a, b) => a + b.amount, 0));
   return { income, spent, left: income - spent, byDay };
 }
 

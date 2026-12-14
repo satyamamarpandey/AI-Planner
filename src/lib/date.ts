@@ -12,6 +12,8 @@ export function fromKey(key: string): Date {
 }
 
 export const todayKey = () => toKey(new Date());
+/** Current time in ms (a plain helper keeps event handlers clear of the compiler's render-purity check). */
+export const nowMs = () => Date.now();
 
 export function addDays(d: Date, n: number): Date {
   const c = new Date(d);

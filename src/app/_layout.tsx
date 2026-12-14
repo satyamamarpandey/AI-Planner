@@ -8,14 +8,74 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { TaskEditor, ToastHost } from '../components/tasks';
 import { Backdrop, Btn, Txt } from '../components/ui';
-import { useT } from '../i18n';
-import { refreshCategory, setupNotifications, snooze, syncSystemNotifications } from '../lib/notifications';
-import { toggleTask } from '../lib/tasks';
+import { getLanguage, useT } from '../i18n';
+import { JarvisOverlay } from '../components/Jarvis';
+import {
+  consumeLaunchResponse,
+  refreshCategory,
+  requestSync,
+  rescheduleAllTasks,
+  setupNotifications,
+  spokenReminder,
+  syncSystemNotifications,
+  voiceAllowedNow,
+  type NotifAction,
+} from '../lib/notifications';
+import { speak } from '../lib/voice';
+import { openJarvis } from '../store/ui';
+import type * as Notifications from 'expo-notifications';
+import { snoozeTask, toggleTask } from '../lib/tasks';
 import { useAuth } from '../store/auth';
 import { useData } from '../store/data';
 import { useTheme } from '../theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+
+// Notification responses can arrive before the account's data is loaded; hold them until it is.
+let notifReady = false;
+const pending: { action: NotifAction; data: any; content: { title: string; body: string } }[] = [];
+
+function sayReminder(title: string, body: string) {
+  const d = useData.getState().data;
+  if (!d || !voiceAllowedNow(d.settings.voice)) return;
+  const lang = getLanguage(d.settings.lang).speech;
+  speak(spokenReminder(d.settings.lang, title, body), lang, d.settings.voice.rate);
+}
+
+function onNotifAction(action: NotifAction, data: any, content: { title: string; body: string }) {
+  if (!notifReady || !useData.getState().data) {
+    pending.push({ action, data, content });
+    return;
+  }
+  if (action === 'done' && data?.taskId) {
+    const task = useData.getState().data?.tasks.find((t) => t.id === data.taskId);
+    if (task && !task.done) toggleTask(task.id);
+    return;
+  }
+  if (action === 'snooze') {
+    snoozeTask(data?.taskId, content.title, content.body);
+    return;
+  }
+  if (data?.jarvis === 'briefing') {
+    openJarvis({ kind: 'briefing' });
+    return;
+  }
+  if (data?.taskId || data?.kind === 'test') sayReminder(content.title, content.body);
+  if (data?.route) router.push(data.route);
+}
+
+/** A reminder arrived while the app is open: read it aloud if spoken reminders allow it now. */
+function onNotifReceived(n: Notifications.Notification) {
+  const c = n.request.content;
+  const data: any = c.data ?? {};
+  const d = useData.getState().data;
+  if (!d) return;
+  if (data.jarvis === 'briefing') {
+    if (voiceAllowedNow(d.settings.voice)) openJarvis({ kind: 'briefing' });
+    return;
+  }
+  sayReminder(c.title ?? '', c.body ?? '');
+}
 
 export default function RootLayout() {
   const ready = useAuth((s) => s.ready);
@@ -28,28 +88,43 @@ export default function RootLayout() {
     useAuth.getState().init().finally(() => SplashScreen.hideAsync().catch(() => {}));
   }, []);
 
-  // Notification actions: "Mark done" / "Snooze" buttons and taps.
+  // Notification taps and action buttons (including the tap that launched the app).
+  useEffect(() => setupNotifications(onNotifAction, onNotifReceived), []);
+  const hasData = useData((s) => !!s.data);
   useEffect(() => {
-    let cleanup: (() => void) | undefined;
-    setupNotifications((action, data) => {
-      if (action === 'done' && data?.taskId) {
-        const task = useData.getState().data?.tasks.find((t) => t.id === data.taskId);
-        if (task && !task.done) toggleTask(task.id);
-      } else if (action === 'snooze') {
-        snooze(data.title ?? '', data.body ?? '', { taskId: data.taskId });
-      } else if (action === 'open') {
-        if (data?.route) router.push(data.route);
-      }
-    }).then((c) => (cleanup = c));
-    return () => cleanup?.();
-  }, []);
+    if (!ready || !user || !hasData) return;
+    notifReady = true;
+    consumeLaunchResponse(onNotifAction);
+    const queued = pending.splice(0);
+    queued.forEach((q) => onNotifAction(q.action, q.data, q.content));
+  }, [ready, user?.id, hasData]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Keep recurring rituals scheduled in the user's language.
+  // Keep recurring + smart reminders scheduled in the user's language, and in step with their data.
   useEffect(() => {
     if (!user || !lang) return;
     refreshCategory(lang);
-    const d = useData.getState().data!;
-    syncSystemNotifications(d.settings, d.habits, d.systemNotifIds).then((ids) => useData.getState().setSystemNotifIds(ids));
+    syncSystemNotifications();
+    // Top up task reminders once per launch (iOS only keeps the 64 soonest).
+    const id = setTimeout(() => rescheduleAllTasks(), 4000);
+    const unsub = useData.subscribe((s, prev) => {
+      const a = s.data;
+      const b = prev.data;
+      if (!a || !b || a === b) return;
+      if (
+        a.settings !== b.settings ||
+        a.habits !== b.habits ||
+        a.money.bills !== b.money.bills ||
+        a.groceries !== b.groceries ||
+        a.selfcare.days !== b.selfcare.days ||
+        a.selfcare.products !== b.selfcare.products ||
+        a.rules !== b.rules
+      )
+        requestSync();
+    });
+    return () => {
+      clearTimeout(id);
+      unsub();
+    };
   }, [user?.id, lang]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Re-lock when the app goes to the background.
@@ -80,6 +155,7 @@ export default function RootLayout() {
           </Stack.Protected>
         </Stack>
         {user ? <TaskEditor /> : null}
+        {user ? <JarvisOverlay /> : null}
         <ToastHost />
         {user && locked ? <LockScreen /> : null}
       </SafeAreaProvider>
@@ -97,7 +173,10 @@ function LockScreen() {
     if (r.success) useAuth.getState().unlock();
   };
   useEffect(() => {
-    unlock();
+    // Only prompt when the app is on screen; a prompt started in the background is cancelled by the OS.
+    if (AppState.currentState === 'active') unlock();
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && unlock());
+    return () => sub.remove();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', gap: 18 }}>

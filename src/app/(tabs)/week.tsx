@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { TaskRow } from '../../components/tasks';
 import { Chip, Glass, IconBtn, Row, SectionHeader, Screen, Txt } from '../../components/ui';
 import { useT } from '../../i18n';
@@ -29,8 +29,10 @@ export default function Week() {
   const today = todayKey();
   const visible = tasks.filter((x) => cals.includes(x.calendar));
   const gutter = 34;
-  const gridW = Math.min(width, 1100) - 32 - 28 - (width >= 900 ? 220 : 0);
-  const colW = Math.max(36, (gridW - gutter) / 7);
+  // Measure the real space instead of guessing paddings/sidebars; scroll sideways on very narrow phones.
+  const [gridW, setGridW] = useState(Math.min(width, 1100) - 60 - (width >= 900 ? 220 : 0));
+  const colW = Math.max(34, Math.floor((gridW - gutter) / 7));
+  const overflow = colW * 7 + gutter > gridW + 1;
   const intl = t.language.intl;
 
   const timed = (k: string) => visible.filter((x) => x.date === k && x.time);
@@ -60,7 +62,9 @@ export default function Week() {
         ))}
       </Row>
 
-      <Glass padding={14} style={{ gap: 8 }}>
+      <Glass padding={width < 360 ? 8 : 14} style={{ gap: 8 }}>
+        <View onLayout={(e) => setGridW(e.nativeEvent.layout.width)} />
+        <ScrollView horizontal scrollEnabled={overflow} showsHorizontalScrollIndicator={overflow} contentContainerStyle={{ flexDirection: 'column', gap: 8 }}>
         {/* day headers */}
         <View style={{ flexDirection: 'row', paddingLeft: gutter }}>
           {days.map((k) => {
@@ -69,8 +73,8 @@ export default function Week() {
             const isToday = k === today;
             return (
               <Pressable key={k} onPress={() => setSelected(k)} style={{ width: colW, alignItems: 'center', gap: 2, paddingVertical: 4, borderRadius: 12, backgroundColor: on ? c.cardStrong : 'transparent' }}>
-                <Text style={{ color: c.sub, fontSize: 11 }}>{d.toLocaleDateString(intl, { weekday: 'short' }).slice(0, 3)}</Text>
-                <Text style={{ color: isToday ? c.accent2 : c.text, fontSize: 16, fontWeight: '700' }}>{d.getDate()}</Text>
+                <Text style={{ color: c.sub, fontSize: 11 }} maxFontSizeMultiplier={1.2}>{d.toLocaleDateString(intl, { weekday: 'short' }).slice(0, 3)}</Text>
+                <Text style={{ color: isToday ? c.accent2 : c.text, fontSize: 16, fontWeight: '700' }} maxFontSizeMultiplier={1.2}>{d.getDate()}</Text>
                 <View style={{ flexDirection: 'row', gap: 2, height: 5 }}>
                   {allDay(k)
                     .slice(0, 3)
@@ -86,7 +90,7 @@ export default function Week() {
         <View style={{ flexDirection: 'row', height: (END - START) * HOUR_H }}>
           <View style={{ width: gutter, transform: [{ translateY: -6 }] }}>
             {Array.from({ length: END - START }, (_, i) => (
-              <Text key={i} style={{ height: HOUR_H, color: c.faint, fontSize: 10 }}>
+              <Text key={i} style={{ height: HOUR_H, color: c.faint, fontSize: 10 }} maxFontSizeMultiplier={1}>
                 {pad(START + i)}
               </Text>
             ))}
@@ -107,6 +111,7 @@ export default function Week() {
             </View>
           ))}
         </View>
+        </ScrollView>
         <Txt v="caption">{t('tapToAdd')}</Txt>
       </Glass>
 

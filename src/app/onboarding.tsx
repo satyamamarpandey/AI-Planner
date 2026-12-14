@@ -36,8 +36,7 @@ export default function Onboarding() {
     const first = useData.getState().data!.habits[0];
     if (first && !st.data!.settings.habitOfWeekId) setSettings({ habitOfWeekId: first.id });
     await ensurePermission();
-    const d = useData.getState().data!;
-    syncSystemNotifications(d.settings, d.habits, d.systemNotifIds).then((ids) => useData.getState().setSystemNotifIds(ids));
+    syncSystemNotifications();
     router.replace('/');
   };
 
@@ -64,7 +63,7 @@ export default function Onboarding() {
   };
 
   return (
-    <Screen>
+    <Screen tabBar={false}>
       <View style={{ alignItems: 'center', gap: 8, marginTop: 10 }}>
         <Text style={{ fontSize: 54 }}>🪐</Text>
         <Txt v="hero" style={{ textAlign: 'center' }}>

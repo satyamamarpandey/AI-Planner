@@ -189,7 +189,6 @@ export function MoveCard() {
 const MEDALS = [3, 7, 14, 30, 60, 100, 180, 365];
 export function SugarCard() {
   const t = useT();
-  const c = useTheme();
   const since = useData((s) => s.data!.settings.sugarFreeSince);
   const setSettings = useData((s) => s.setSettings);
   const days = since ? Math.max(0, dayDiff(since, todayKey())) : 0;
@@ -361,13 +360,13 @@ export function MindCard() {
         <Badge label={t('coachMind')} emoji="🫧" onPress={coach('mind')} />
       </Row>
       <Txt v="label">{t('mood')}</Txt>
-      <Row style={{ justifyContent: 'space-between' }}>
+      <Row gap={6} style={{ justifyContent: 'space-between' }}>
         {MOODS.map((m, i) => (
           <Pressable
             key={m}
             onPress={() => { haptic(); updateDay(today, { mood: i + 1 }); }}
-            style={{ width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: day.mood === i + 1 ? c.accent + '55' : c.track, borderWidth: day.mood === i + 1 ? 1.5 : 0, borderColor: c.accent }}>
-            <Text style={{ fontSize: 24 }}>{m}</Text>
+            accessibilityRole="button" accessibilityState={{ selected: day.mood === i + 1 }} style={{ flex: 1, maxWidth: 56, aspectRatio: 1, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: day.mood === i + 1 ? c.accent + '55' : c.track, borderWidth: day.mood === i + 1 ? 1.5 : 0, borderColor: c.accent }}>
+            <Text style={{ fontSize: 24 }} maxFontSizeMultiplier={1.1}>{m}</Text>
           </Pressable>
         ))}
       </Row>

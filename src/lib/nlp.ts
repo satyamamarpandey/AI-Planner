@@ -4,7 +4,7 @@
  * "report friday 14:30 for 45 min #work", "पानी पीना हर दिन 9 बजे"
  */
 import type { NewTask } from '../store/data';
-import { addDays, pad, partForTime, toKey } from './date';
+import { addDays, fromKey, pad, partForTime, toKey } from './date';
 import type { CalendarKind, Repeat } from './types';
 
 const WEEKDAYS: Record<string, number> = {};
@@ -147,25 +147,34 @@ export function parseQuickAdd(input: string, now = new Date()): NewTask {
   }
   // explicit dates: 25/12, 12-25, 2026-12-25
   const iso = /\b(\d{4})-(\d{2})-(\d{2})\b/.exec(text);
-  if (!date && iso) {
+  const realDate = (k: string) => toKey(fromKey(k)) === k; // rejects 31/02, 2026-13-40 …
+  if (!date && iso && realDate(iso[0])) {
     date = `${iso[1]}-${iso[2]}-${iso[3]}`;
     strip(iso[0]);
   }
-  const dmy = !date && /\b(\d{1,2})[/.](\d{1,2})(?:[/.](\d{2,4}))?\b/.exec(text);
+  // "25/12", "25.12.2026" — but not decimals like "2.5 kg" or "1.5 hours"
+  const dmyRaw = !date && /\b(\d{1,2})([/.])(\d{1,2})(?:\2(\d{2,4}))?\b(?![.,]\d|\s*(?:kg|g|gm|l|ltr|ml|km|lbs?|%|x|h|hrs?|hours?|min|k)\b)/i.exec(text);
+  const dmy = dmyRaw && (dmyRaw[2] === '/' || dmyRaw[4] || (dmyRaw[1].length === 2 && dmyRaw[3].length === 2)) ? [dmyRaw[0], dmyRaw[1], dmyRaw[3], dmyRaw[4]] : null;
   if (dmy) {
     const day = Number(dmy[1]);
     const month = Number(dmy[2]);
     let year = dmy[3] ? Number(dmy[3]) : now.getFullYear();
     if (year < 100) year += 2000;
     if (day >= 1 && day <= 31 && month >= 1 && month <= 12) {
-      date = `${year}-${pad(month)}-${pad(day)}`;
-      if (!dmy[3] && date < toKey(now)) date = `${year + 1}-${pad(month)}-${pad(day)}`;
-      strip(dmy[0]);
+      let k = `${year}-${pad(month)}-${pad(day)}`;
+      if (!dmy[3] && k < toKey(now)) k = `${year + 1}-${pad(month)}-${pad(day)}`;
+      if (realDate(k)) {
+        date = k;
+        strip(dmy[0]);
+      }
     }
   }
 
   // times: 6pm, 6:30 pm, 18:30, "at 7", "7 baje", "a las 10", "à 14h", "um 9"
   const hinglishPart = /\b(subah|savere|dopahar|shaam|sham|raat)\b/i.exec(text);
+  // "tonight at 9", "9 in the evening", "a las 9 de la noche", "um 8 abends" → PM
+  const eveningHint = /\b(tonight|this evening|in the evening|at night|evening|night|de la tarde|de la noche|du soir|abends|da tarde|da noite|malam|sore)\b/i.test(input);
+  const morningHint = /\b(this morning|in the morning|morning|de la mañana|du matin|morgens|da manhã|pagi)\b/i.test(input);
   const tm =
     /(?:\b(?:at|a las|um|às|jam|pukul)\s*|à\s*|@\s*|\s)(\d{1,2})(?:[:.h](\d{2}))?\s*(am|pm|a\.m\.|p\.m\.|baje|बजे|uhr|h)(?=$|[\s,.;!?])/i.exec(text) ??
     /\b(?:at|@|a las|à|um|às|pukul)\s+(\d{1,2})(?:[:.](\d{2}))?\b/i.exec(text) ??
@@ -176,10 +185,22 @@ export function parseQuickAdd(input: string, now = new Date()): NewTask {
     const suf = (tm[3] ?? '').toLowerCase().replace(/\./g, '');
     if (suf === 'pm' && h < 12) h += 12;
     if (suf === 'am' && h === 12) h = 0;
-    if ((suf === 'baje' || suf === 'बजे' || !suf) && hinglishPart) {
+    const noMeridiem = suf === 'baje' || suf === 'बजे' || suf === 'uhr' || suf === 'h' || !suf;
+    if (noMeridiem && hinglishPart) {
       const p = hinglishPart[1].toLowerCase();
-      if ((p === 'shaam' || p === 'sham' || p === 'raat' || p === 'dopahar') && h < 12) h += 12;
-      if (p === 'dopahar' && h > 15) h -= 12;
+      if (p === 'raat') {
+        // raat 9 → 21:00, raat 12 → 00:00, raat 2 → 02:00 (small hours)
+        if (h === 12) h = 0;
+        else if (h >= 5 && h < 12) h += 12;
+      } else if (p === 'shaam' || p === 'sham') {
+        if (h < 12) h += 12;
+      } else if (p === 'dopahar') {
+        if (h >= 1 && h <= 5) h += 12; // dopahar 2 → 14:00, dopahar 12 → 12:00
+      }
+    } else if (noMeridiem && eveningHint && h >= 1 && h < 12) {
+      h += 12;
+    } else if (noMeridiem && morningHint) {
+      if (h === 12) h = 0;
     } else if ((suf === 'baje' || suf === 'बजे' || !suf) && h >= 1 && h <= 6 && !tm[0].includes(':')) {
       h += 12; // "at 5" → 17:00 is the common intent
     }

@@ -12,6 +12,8 @@ import type {
   Habit,
   Note,
   Settings,
+  SmartReminders,
+  VoiceSettings,
   Supplement,
   Task,
 } from '../lib/types';
@@ -43,8 +45,37 @@ export function defaultSettings(lang = 'en'): Settings {
     weekStartsMonday: true,
     haptics: true,
     currency: currencyFor(lang),
+    voice: defaultVoice(),
+    smart: defaultSmart(),
   };
 }
+
+export const defaultVoice = (): VoiceSettings => ({
+  assistantName: 'Lumi',
+  reminders: 'scheduled',
+  windowFrom: '08:00',
+  windowTo: '21:30',
+  handsFree: true,
+  wakeWord: false,
+  briefing: false,
+  briefingTime: '07:45',
+  rate: 1,
+});
+
+export const defaultSmart = (): SmartReminders => ({
+  bills: true,
+  billTime: '09:00',
+  skinAM: false,
+  skinAMTime: '07:30',
+  skinPM: true,
+  skinPMTime: '21:45',
+  groceries: true,
+  shoppingDay: 6,
+  shoppingTime: '10:00',
+  rules: false,
+  rulesTime: '20:30',
+  products: true,
+});
 
 export function emptyData(lang = 'en'): AppData {
   return {
@@ -77,7 +108,13 @@ export function migrate(raw: Partial<AppData>, lang = 'en'): AppData {
   return {
     ...base,
     ...raw,
-    settings: { ...base.settings, ...(raw.settings ?? {}), ai: { ...base.settings.ai, ...(raw.settings?.ai ?? {}) } },
+    settings: {
+      ...base.settings,
+      ...(raw.settings ?? {}),
+      ai: { ...base.settings.ai, ...(raw.settings?.ai ?? {}) },
+      voice: { ...base.settings.voice, ...(raw.settings?.voice ?? {}) },
+      smart: { ...base.settings.smart, ...(raw.settings?.smart ?? {}) },
+    },
     tasks: (raw.tasks ?? []).map((t) => Object.assign({ tags: [], subtasks: [], repeat: 'none', calendar: 'personal', important: false, urgent: false, part: 'anytime' }, t)),
     supplements: raw.supplements ?? base.supplements,
     groceries: raw.groceries ?? [],
@@ -163,6 +200,9 @@ export const useData = create<DataState>((set, get) => {
     mutate: (fn) => mutate(fn),
     replaceAll: (d) => mutate(() => migrate(d)),
     wipe: async () => {
+      // A pending debounced save would otherwise re-create the data we are deleting.
+      if (saveTimer) clearTimeout(saveTimer);
+      saveTimer = null;
       const { userId } = get();
       if (userId) await AsyncStorage.removeItem(dataKey(userId));
       set({ data: null, userId: null });
@@ -193,7 +233,8 @@ export const useData = create<DataState>((set, get) => {
         tasks: d.tasks.map((t) => {
           if (t.id !== id) return t;
           const next = { ...t, ...patch };
-          if (patch.time !== undefined && patch.part === undefined) next.part = partForTime(patch.time);
+          // Time changed and the part of day was not explicitly changed too → follow the new time.
+          if ('time' in patch && patch.time !== t.time && (patch.part === undefined || patch.part === t.part)) next.part = partForTime(patch.time);
           if (patch.date && t.date && patch.date > t.date && !t.done) next.postponed = (t.postponed ?? 0) + 1;
           return next;
         }),
@@ -210,13 +251,18 @@ export const useData = create<DataState>((set, get) => {
         result = tasks[i];
         // Completing a repeating task spawns the next occurrence.
         if (done && t.repeat !== 'none' && t.date) {
-          const next = nextOccurrence(t.date, t.repeat);
+          // Skip occurrences already in the past (completing an overdue repeat must not spawn another overdue task).
+          const anchor = t.repeatDay ?? fromKey(t.date).getDate();
+          const today = todayKey();
+          let next = nextOccurrence(t.date, t.repeat, anchor);
+          for (let guard = 0; next < today && guard < 1000; guard++) next = nextOccurrence(next, t.repeat, anchor);
           const exists = tasks.some((x) => x.title === t.title && x.date === next && !x.done);
           if (!exists) {
             tasks.push({
               ...t,
               id: uid(),
               date: next,
+              repeatDay: t.repeat === 'monthly' ? anchor : t.repeatDay,
               done: false,
               doneAt: undefined,
               notifIds: undefined,
@@ -314,7 +360,7 @@ export const useData = create<DataState>((set, get) => {
   };
 });
 
-export function nextOccurrence(date: string, repeat: Task['repeat']): string {
+export function nextOccurrence(date: string, repeat: Task['repeat'], anchorDay?: number): string {
   const d = fromKey(date);
   switch (repeat) {
     case 'daily':
@@ -327,8 +373,11 @@ export function nextOccurrence(date: string, repeat: Task['repeat']): string {
     case 'weekly':
       return addDaysKey(date, 7);
     case 'monthly': {
-      const n = new Date(d);
-      n.setMonth(n.getMonth() + 1);
+      // Never overflow (Jan 31 + 1 month must be Feb 28, not Mar 3) and keep the anchor day.
+      const day = anchorDay ?? d.getDate();
+      const n = new Date(d.getFullYear(), d.getMonth() + 1, 1);
+      const last = new Date(n.getFullYear(), n.getMonth() + 1, 0).getDate();
+      n.setDate(Math.min(day, last));
       return toKey(n);
     }
     default:

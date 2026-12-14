@@ -74,7 +74,7 @@ export default function Stars() {
   };
 
   return (
-    <Screen>
+    <Screen tabBar={false}>
       <Row>
         <IconBtn name="chevron-back" size={18} onPress={() => router.back()} />
       </Row>

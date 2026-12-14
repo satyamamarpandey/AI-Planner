@@ -53,7 +53,7 @@ export default function Review() {
   };
 
   return (
-    <Screen>
+    <Screen tabBar={false}>
       <Row style={{ justifyContent: 'space-between' }}>
         <View style={{ flex: 1 }}>
           <Txt v="h1">🌙 {t('reviewTitle')}</Txt>

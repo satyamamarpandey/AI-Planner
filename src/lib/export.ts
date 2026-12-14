@@ -84,7 +84,29 @@ export async function exportMoneyCSV() {
 
 const icsDate = (d: Date) =>
   `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}00Z`;
-const icsEsc = (s: string) => s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+/** Floating local time (no Z): repeating events keep their wall-clock time across DST and time zones. */
+const icsLocal = (d: Date) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00`;
+const icsEsc = (s: string) => s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n|\r/g, '\\n');
+/** RFC 5545 §3.1: fold lines longer than 75 octets (UTF-8 safe — never split a character). */
+function icsFold(line: string): string {
+  const enc = new TextEncoder();
+  if (enc.encode(line).length <= 75) return line;
+  const out: string[] = [];
+  let cur = '';
+  let size = 0;
+  for (const ch of line) {
+    const n = enc.encode(ch).length;
+    if (size + n > (out.length ? 74 : 75)) {
+      out.push(cur);
+      cur = '';
+      size = 0;
+    }
+    cur += ch;
+    size += n;
+  }
+  out.push(cur);
+  return out.join('\r\n ');
+}
 
 export async function exportICS() {
   const d = useData.getState().data!;
@@ -101,19 +123,23 @@ export async function exportICS() {
     if (t.time) {
       const start = combine(t.date, t.time);
       const end = new Date(start.getTime() + (t.durationMin ?? 30) * 60000);
-      lines.push(`DTSTART:${icsDate(start)}`, `DTEND:${icsDate(end)}`);
+      lines.push(`DTSTART:${icsLocal(start)}`, `DTEND:${icsLocal(end)}`);
       if ((t.remindBefore ?? -1) >= 0) {
         lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsEsc(t.title)}`, `TRIGGER:-PT${t.remindBefore}M`, 'END:VALARM');
       }
     } else {
       lines.push(`DTSTART;VALUE=DATE:${t.date.replace(/-/g, '')}`);
     }
-    if (t.repeat !== 'none') lines.push(`RRULE:${rrule[t.repeat]}`);
+    if (t.repeat !== 'none' && rrule[t.repeat]) {
+      // Monthly on the 31st: let calendars clamp to the month's last day instead of skipping short months.
+      const day = t.repeat === 'monthly' ? (t.repeatDay ?? Number(t.date.slice(8, 10))) : 0;
+      lines.push(`RRULE:${rrule[t.repeat]}${day > 28 ? `;BYMONTHDAY=${Array.from({ length: day - 27 }, (_, i) => 28 + i).join(',')};BYSETPOS=-1` : ''}`);
+    }
     if (t.notes) lines.push(`DESCRIPTION:${icsEsc(t.notes)}`);
     lines.push('END:VEVENT');
   }
   lines.push('END:VCALENDAR');
-  await shareText(`lumora-calendar-${stamp()}.ics`, lines.join('\r\n'), 'text/calendar', 'public.calendar-event');
+  await shareText(`lumora-calendar-${stamp()}.ics`, lines.map(icsFold).join('\r\n') + '\r\n', 'text/calendar', 'public.calendar-event');
 }
 
 export async function exportMarkdown() {

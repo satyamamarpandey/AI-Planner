@@ -1,3 +1,4 @@
+import { cancelEverything } from '../lib/notifications';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
@@ -119,6 +120,8 @@ export const useAuth = create<AuthState>((set, get) => ({
   },
 
   signOut: async () => {
+    // Reminders belong to this account: never let them fire for (or leak to) the next person.
+    await cancelEverything();
     await session.del().catch(() => {});
     useData.getState().unload();
     set({ user: null, locked: false });
@@ -132,6 +135,7 @@ export const useAuth = create<AuthState>((set, get) => ({
     for (const p of ['gemini', 'openrouter'] as const) {
       await saveKey(user.id, p, '').catch(() => {});
     }
+    await cancelEverything();
     await useData.getState().wipe();
     await session.del().catch(() => {});
     set({ user: null, locked: false });

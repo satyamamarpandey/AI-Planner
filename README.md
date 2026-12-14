@@ -14,6 +14,42 @@ It works fully offline. If you add your own **Gemini** or **OpenRouter** key, a 
 - **Deep focus:** Pomodoro timer tied to a task. It stays accurate when the phone is locked, notifies at the end, logs focus minutes and keeps the screen awake.
 - **Daily shutdown:** completed and unfinished tasks, carry-over to tomorrow, wins, gratitude, reflection, tomorrow's Top 3, and an AI insight. There is also an AI **weekly review**.
 
+**Voice assistant (Jarvis-style)**
+- A floating **arc-reactor orb** on every screen. Tap it and speak, or type. **Long-press** for your daily briefing.
+- **Name it yourself:** Lumi, Jarvis, Friday, Nova, Sakhi, Luna, or anything you like. It greets you by name and replies out loud at the speed you choose.
+- **Hands-free conversation:** after it answers, it listens again, so you can say several things in a row. Say "stop" or "bye" to end.
+- **"Hey <name>" wake phrase** (optional) while the app is open.
+- **Always puts things in the right place, even offline.** A multilingual intent router sends what you say to the right screen:
+
+  | You say | It goes to |
+  |---|---|
+  | "remind me to call mom tonight at 9" | Tasks, with a 21:00 reminder |
+  | "I spent 450 on dinner" / "200 ka petrol" | Money → expense (category guessed) |
+  | "add milk and 6 eggs to groceries" | Groceries (two items) |
+  | "wifi bill 799 due on the 7th" | Money → bills (monthly reminder) |
+  | "my salary is 85000" | Money → income |
+  | "note: door code 4512" | Notebook |
+  | "new rule: no phone in bed" | Rules |
+  | "drank 500 ml water", "walked 8000 steps", "mood 4" | Wellness logs |
+  | "night skincare done", "mark call mom as done" | Ticks the right item |
+  | "start a 25 minute focus" | Focus timer |
+  | "brief me", "what's tomorrow?", "how much money is left?", "what's on my grocery list?" | Spoken answer |
+  | "open money" | Navigates there |
+
+  With an AI key, anything more complex goes to the AI, which can do the same actions.
+
+**Smart & spoken reminders**
+- **Spoken reminders** can be **Off**, **Always** or **Scheduled** (only between, say, 08:00 and 21:30 so it never talks at night). Reminders still arrive silently outside that window.
+- **Daily briefing** at a time you pick: today's plan, next task, overdue items, bills due soon, today's skin-care routine, groceries and money left.
+- **Smart reminders**, each with its own switch and time:
+  - Bills: on the due day, plus the evening before.
+  - Morning and night skin & hair routine, titled with that night's routine.
+  - Groceries on your shopping day, only if the list isn't empty.
+  - Rules check-in.
+  - Product expiry, 7 days before.
+- **Done / Snooze** buttons on reminders. Reminders reschedule themselves whenever you change something.
+- Android exact alarms: if Android blocks them, a one-tap **Allow** appears in Me → Smart reminders. On iOS the soonest reminders are kept within the system limit.
+
 **Goals & habits**
 - **Goal architect:** type or *speak* all your goals for the year. AI creates SMART goals with milestones and metrics, supporting habits with cues and reminders, and the first next steps.
 - Goals: progress rings, milestones, measurable targets, linked tasks.
@@ -109,13 +145,15 @@ src/app/                 screens (Expo Router)
                          rules, notes (Notebook), goals, coaches, me
   coach/[id].tsx         coach chat
   focus.tsx, review.tsx, stars.tsx, onboarding.tsx
-src/components/          ui kit, task editor + quick add + mic, wellness cards, widgets (gauge, glass, ring, heatmap…)
+src/components/          Jarvis.tsx (assistant overlay, orb, wake phrase), settingsCards.tsx (voice + smart reminders), ui kit, task editor + quick add + mic, wellness cards, widgets (gauge, glass, ring, heatmap…)
 src/lib/
   ai.ts                  Gemini + OpenRouter client, key storage, model listing
   assistant.ts           coach personas, context builder, action schema + executor
   nlp.ts                 offline multilingual quick-add parser
-  notifications.ts       reminders, rituals, actionable notifications
-  voice.ts               speech-to-text + text-to-speech
+  router.ts              offline multilingual intent router ("put it in the right place")
+  jarvis.ts              voice assistant brain: runs routed commands, answers questions, briefing
+  notifications.ts       reminders, rituals, smart life reminders, spoken-reminder rules
+  voice.ts               speech-to-text (single mic owner) + text-to-speech
   export.ts              JSON / CSV / ICS / Markdown export, backup restore
   life.ts, lifeOps.ts    groceries, skin & hair, money and rules helpers + state operations
 src/store/               zustand stores (auth, data, ui) persisted per account
@@ -123,5 +161,8 @@ src/i18n/                10 languages
 ```
 
 ## Notes & limits
+- **What phones allow:** iOS and Android do not let apps listen to the microphone in the background, or speak when a notification arrives while the app is closed. So the wake phrase and spoken reminders work **while the app is open**. When it's closed, reminders still arrive as normal notifications, and tapping one opens the app and reads it out if spoken reminders are on.
+- **Voice needs a development or store build.** It does not work in Expo Go, because speech recognition is a native module (`npx expo run:android` or `eas build`). On Android, Google's speech service is used.
+- **Screens:** tested from 320 px phones up to wide desktop, in portrait and landscape (phone landscape gets a compact tab bar). It also handles large accessibility text, safe areas (notches, home indicators) and the on-screen keyboard.
 - Accounts are **local to the device** by design (privacy-first, no server). To move to a new phone, export a backup and restore it there. Cloud sync (for example Supabase or Firebase) can be added later on top of the same data model.
 - On the web build, keys use browser storage instead of a keychain, and reminders and voice are unavailable. The web build is meant for quick previews; Android and iOS are the targets.

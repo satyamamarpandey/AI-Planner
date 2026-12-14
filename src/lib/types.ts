@@ -34,6 +34,8 @@ export interface Task {
   remindBefore?: number;
   notifIds?: string[];
   repeat: Repeat;
+  /** Day of month a monthly repeat is anchored to (so the 31st survives short months). */
+  repeatDay?: number;
   tags: string[];
   subtasks: Subtask[];
   /** implementation intention: "If/When X, then I will Y" */
@@ -149,6 +151,42 @@ export interface Settings {
   habitOfWeekId?: ID;
   birth?: { date: string; time?: string; city?: string };
   currency: string;
+  voice: VoiceSettings;
+  smart: SmartReminders;
+}
+
+export type VoiceReminderMode = 'off' | 'always' | 'scheduled';
+export interface VoiceSettings {
+  /** What the assistant is called; the wake phrase is "Hey <name>". */
+  assistantName: string;
+  /** Read reminders aloud: never, always, or only inside the window below. */
+  reminders: VoiceReminderMode;
+  windowFrom: string;
+  windowTo: string;
+  /** Keep the conversation going after each reply until the user says stop. */
+  handsFree: boolean;
+  /** Listen for the wake phrase while the app is open on screen. */
+  wakeWord: boolean;
+  /** Daily spoken briefing notification. */
+  briefing: boolean;
+  briefingTime: string;
+  rate: number;
+}
+
+export interface SmartReminders {
+  bills: boolean;
+  billTime: string;
+  skinAM: boolean;
+  skinAMTime: string;
+  skinPM: boolean;
+  skinPMTime: string;
+  groceries: boolean;
+  /** JS weekday 0 = Sunday */
+  shoppingDay: number;
+  shoppingTime: string;
+  rules: boolean;
+  rulesTime: string;
+  products: boolean;
 }
 
 // ---------- Groceries ----------

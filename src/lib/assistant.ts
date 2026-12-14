@@ -2,11 +2,11 @@ import { getLanguage, translate, type TKey } from '../i18n';
 import { useAuth } from '../store/auth';
 import { uid, useData } from '../store/data';
 import { chat, loadKey, parseJSON, type AIMessage } from './ai';
-import { addDaysKey, sleepHours, todayKey, weekKeys } from './date';
+import { addDaysKey, fromKey, sleepHours, toKey, todayKey, weekKeys } from './date';
 import { syncSystemNotifications } from './notifications';
-import { createTask, editTask } from './tasks';
+import { createTask, editTask, toggleTask } from './tasks';
 import { fmtMoney, monthKey, summarizeMonth } from './life';
-import { addExpense, addGroceries, addRule, upsertBill } from './lifeOps';
+import { addExpense, addGroceries, addRule, toggleBillPaid, toggleStepDone, upsertBill } from './lifeOps';
 import type { CalendarKind, GoalArea, GroceryCat, MoneyCat, Repeat } from './types';
 
 export type CoachId = 'planner' | 'sleep' | 'food' | 'fitness' | 'focus' | 'mind' | 'money' | 'stars';
@@ -121,6 +121,9 @@ or that are the obvious intent (e.g. "remind me to..." => add_task with a remind
 - {"type":"add_expense","amount":number,"cat":"groceries|rent|gas|bills|loans|fun|clothes|food|health|other","note":str?,"date":"YYYY-MM-DD"?}
 - {"type":"add_bill","name":str,"amount":number,"dueDay":1-31,"cat":same as add_expense?}
 - {"type":"add_rule","text":str,"emoji":str?}
+- {"type":"open","screen":"today|week|groceries|selfcare|money|rules|notes|goals|coaches|me|focus|review"}
+- {"type":"routine_done","section":"morning|night|hair"} (tick every skin/hair step of today's routine section)
+- {"type":"bill_paid","match":str (part of a bill name)}
 Resolve relative dates ("tomorrow", "kal", "mañana", "next Monday") against TODAY below. Use 24h times.
 Never invent tasks the user didn't ask for, except when asked to plan/break down/suggest.`;
 
@@ -201,6 +204,7 @@ export interface AssistantResult {
   reply: string;
   applied: string[];
   focus?: { minutes?: number; taskId?: string };
+  route?: string;
 }
 
 type Action = Record<string, any> & { type: string };
@@ -219,19 +223,30 @@ function findGoal(title?: string) {
   return g.find((x) => x.title.toLowerCase() === m) ?? g.find((x) => x.title.toLowerCase().includes(m));
 }
 
-const isDate = (s: any) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
-const isTime = (s: any) => typeof s === 'string' && /^\d{1,2}:\d{2}$/.test(s);
+const isDate = (s: any) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && toKey(fromKey(s)) === s;
+const isTime = (s: any) => typeof s === 'string' && /^([01]?\d|2[0-3]):[0-5]\d$/.test(s);
+/** Finite number or undefined ("250ml" → 250). */
+const num = (v: any): number | undefined => {
+  const n = typeof v === 'number' ? v : parseFloat(String(v ?? ''));
+  return Number.isFinite(n) ? n : undefined;
+};
+const SCREENS: Record<string, string> = {
+  today: '/', week: '/week', groceries: '/groceries', selfcare: '/selfcare', money: '/money', rules: '/rules',
+  notes: '/notes', goals: '/goals', coaches: '/coaches', me: '/me', focus: '/focus', review: '/review', life: '/life',
+};
 const REPEATS: Repeat[] = ['none', 'daily', 'weekdays', 'weekly', 'monthly'];
 const CALS: CalendarKind[] = ['work', 'personal', 'family', 'health', 'study'];
 const AREAS: GoalArea[] = ['health', 'career', 'money', 'learning', 'relationships', 'mind', 'fun', 'other'];
 
-export async function applyActions(actions: Action[]): Promise<Pick<AssistantResult, 'applied' | 'focus'>> {
+export async function applyActions(actions: Action[]): Promise<Pick<AssistantResult, 'applied' | 'focus' | 'route'>> {
   const st = useData.getState();
   const lang = st.data!.settings.lang;
   const applied: string[] = [];
   let focus: AssistantResult['focus'];
+  let route: string | undefined;
   let habitsChanged = false;
-  for (const a of actions ?? []) {
+  const list: Action[] = Array.isArray(actions) ? actions.filter((a) => a && typeof a === 'object' && typeof a.type === 'string') : [];
+  for (const a of list) {
     try {
       switch (a.type) {
         case 'add_task': {
@@ -241,8 +256,8 @@ export async function applyActions(actions: Action[]): Promise<Pick<AssistantRes
             title: String(a.title).slice(0, 200),
             date: a.date === null ? null : isDate(a.date) ? a.date : todayKey(),
             time,
-            durationMin: Number(a.durationMin) || undefined,
-            remindBefore: typeof a.remindBefore === 'number' ? a.remindBefore : undefined,
+            durationMin: num(a.durationMin) && num(a.durationMin)! > 0 ? Math.round(num(a.durationMin)!) : undefined,
+            remindBefore: num(a.remindBefore) !== undefined && num(a.remindBefore)! >= 0 ? Math.round(num(a.remindBefore)!) : undefined,
             repeat: REPEATS.includes(a.repeat) ? a.repeat : 'none',
             important: !!a.important,
             urgent: !!a.urgent,
@@ -262,11 +277,9 @@ export async function applyActions(actions: Action[]): Promise<Pick<AssistantRes
           if (isDate(a.date)) patch.date = a.date;
           if (isTime(a.time)) patch.time = a.time.padStart(5, '0');
           if (typeof a.mit === 'boolean') patch.mit = a.mit;
-          if (typeof a.done === 'boolean') {
-            patch.done = a.done;
-            patch.doneAt = a.done ? new Date().toISOString() : undefined;
-          }
-          editTask(t.id, patch);
+          if (Object.keys(patch).length) editTask(t.id, patch);
+          // toggleTask also spawns the next occurrence of repeating tasks and cancels reminders
+          if (typeof a.done === 'boolean' && a.done !== t.done) toggleTask(t.id);
           applied.push(`✏️ ${t.title}`);
           break;
         }
@@ -305,18 +318,18 @@ export async function applyActions(actions: Action[]): Promise<Pick<AssistantRes
         case 'log': {
           const today = todayKey();
           st.updateDay(today, (cur) => ({
-            ...(a.waterMl ? { water: Math.max(0, (cur.water ?? 0) + Number(a.waterMl)) } : {}),
-            ...(a.mood ? { mood: Math.min(5, Math.max(1, Number(a.mood))) } : {}),
-            ...(a.energy ? { energy: Math.min(5, Math.max(1, Number(a.energy))) } : {}),
+            ...(num(a.waterMl) ? { water: Math.max(0, (cur.water ?? 0) + num(a.waterMl)!) } : {}),
+            ...(num(a.mood) ? { mood: Math.min(5, Math.max(1, Math.round(num(a.mood)!))) } : {}),
+            ...(num(a.energy) ? { energy: Math.min(5, Math.max(1, Math.round(num(a.energy)!))) } : {}),
             ...(isTime(a.sleepStart) ? { sleepStart: a.sleepStart.padStart(5, '0') } : {}),
             ...(isTime(a.sleepEnd) ? { sleepEnd: a.sleepEnd.padStart(5, '0') } : {}),
             ...(typeof a.workout === 'boolean' ? { workout: a.workout } : {}),
-            ...(a.steps ? { steps: Number(a.steps) } : {}),
+            ...(num(a.steps) ? { steps: Math.max(0, Math.round(num(a.steps)!)) } : {}),
             ...(typeof a.sugarFree === 'boolean' ? { sugarFree: a.sugarFree } : {}),
           }));
           if (a.sugarFree === false) st.setSettings({ sugarFreeSince: addDaysKey(today, 1) });
           const parts: string[] = [];
-          if (a.waterMl) parts.push(`💧 +${a.waterMl} ml`);
+          if (num(a.waterMl)) parts.push(`💧 +${num(a.waterMl)} ml`);
           if (a.mood) parts.push(`🙂 ${a.mood}/5`);
           if (a.energy) parts.push(`⚡ ${a.energy}/5`);
           if (a.sleepStart || a.sleepEnd) parts.push(`🌙 ${a.sleepStart ?? ''}–${a.sleepEnd ?? ''}`);
@@ -354,6 +367,28 @@ export async function applyActions(actions: Action[]): Promise<Pick<AssistantRes
           applied.push(`📜 ${a.text}`);
           break;
         }
+        case 'open': {
+          const r = SCREENS[String(a.screen ?? '').toLowerCase()];
+          if (r) route = r;
+          break;
+        }
+        case 'routine_done': {
+          const section = ['morning', 'night', 'hair'].includes(a.section) ? (a.section as 'morning' | 'night' | 'hair') : new Date().getHours() < 15 ? 'morning' : 'night';
+          const d = useData.getState().data!;
+          const done = d.selfcare.log[todayKey()] ?? [];
+          for (const s of d.selfcare.days[new Date().getDay()][section]) if (!done.includes(s.id)) toggleStepDone(s.id);
+          applied.push(`✨ ${translate(lang, section === 'morning' ? 'morningSkin' : section === 'night' ? 'nightSkin' : 'hair')} ✓`);
+          break;
+        }
+        case 'bill_paid': {
+          const m = String(a.match ?? '').toLowerCase();
+          const b = m && useData.getState().data!.money.bills.find((x) => x.name.toLowerCase().includes(m));
+          if (!b) break;
+          const month = toKey(new Date()).slice(0, 7);
+          if (!b.paid.includes(month)) toggleBillPaid(b.id, month);
+          applied.push(`🧾 ${b.name} ✓`);
+          break;
+        }
         case 'start_focus': {
           const t = a.task ? findTaskByTitle(String(a.task)) : undefined;
           focus = { minutes: Number(a.minutes) || undefined, taskId: t?.id };
@@ -366,10 +401,9 @@ export async function applyActions(actions: Action[]): Promise<Pick<AssistantRes
     }
   }
   if (habitsChanged) {
-    const d = useData.getState().data!;
-    syncSystemNotifications(d.settings, d.habits, d.systemNotifIds).then((ids) => useData.getState().setSystemNotifIds(ids));
+    syncSystemNotifications();
   }
-  return { applied, focus };
+  return { applied, focus, route };
 }
 
 /** Main entry: ask a coach (with full planner context) and apply returned actions. */
@@ -397,8 +431,8 @@ export async function askCoach(coachId: CoachId, history: AIMessage[], extraInst
   const raw = await chat(cfg, { system, messages: history.slice(-16), json: true });
   const parsed = parseJSON<{ reply?: string; actions?: Action[] }>(raw);
   if (!parsed) return { reply: raw.trim(), applied: [] };
-  const { applied, focus } = await applyActions(parsed.actions ?? []);
-  return { reply: (parsed.reply ?? '').trim(), applied, focus };
+  const { applied, focus, route } = await applyActions(parsed.actions ?? []);
+  return { reply: String(parsed.reply ?? '').trim(), applied, focus, route };
 }
 
 // ---------- One-shot helpers used across screens ----------

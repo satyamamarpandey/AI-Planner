@@ -11,11 +11,7 @@
     "ios": {
       "icon": "./assets/expo.icon",
       "bundleIdentifier": "com.lumora.planner",
-      "supportsTablet": true,
-      "infoPlist": {
-        "NSMicrophoneUsageDescription": "Lumora uses the microphone so you can add tasks, notes and talk to your coaches by voice.",
-        "NSSpeechRecognitionUsageDescription": "Lumora turns your speech into tasks, notes and coach messages."
-      }
+      "supportsTablet": true
     },
     "android": {
       "package": "com.lumora.planner",
@@ -50,7 +46,8 @@
       [
         "expo-notifications",
         {
-          "color": "#c9a7ff"
+          "color": "#c9a7ff",
+          "icon": "./assets/images/notification-icon.png"
         }
       ],
       "expo-sharing",
@@ -65,9 +62,11 @@
       [
         "expo-speech-recognition",
         {
-          "microphonePermission": "Lumora uses the microphone so you can plan by voice.",
-          "speechRecognitionPermission": "Lumora turns your speech into tasks and notes.",
-          "androidSpeechServicePackages": ["com.google.android.googlequicksearchbox"]
+          "microphonePermission": "Lumora uses the microphone so you can talk to your assistant and add tasks, notes and expenses by voice.",
+          "speechRecognitionPermission": "Lumora turns your speech into tasks, notes, reminders and assistant commands.",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox"
+          ]
         }
       ]
     ],

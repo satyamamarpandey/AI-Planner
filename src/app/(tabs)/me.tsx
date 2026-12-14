@@ -2,6 +2,7 @@ import Constants from 'expo-constants';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Platform, Pressable, ScrollView, View } from 'react-native';
+import { SmartRemindersCard, TimeField, VoiceCard } from '../../components/settingsCards';
 import { Btn, Chip, Field, Glass, Icon, Row, Screen, Segmented, Stepper, Toggle, Txt } from '../../components/ui';
 import { LANGUAGES, useT } from '../../i18n';
 import { chat, DEFAULT_MODELS, KEY_URLS, listModels, loadKey, saveKey, type ModelInfo } from '../../lib/ai';
@@ -35,10 +36,7 @@ export default function Me() {
 
   const setAndSync = (patch: Partial<Settings>) => {
     setSettings(patch);
-    const d = useData.getState().data!;
-    ensurePermission().then(() =>
-      syncSystemNotifications(d.settings, d.habits, d.systemNotifIds).then((ids) => useData.getState().setSystemNotifIds(ids)),
-    );
+    ensurePermission().then(() => syncSystemNotifications());
   };
 
   const run = async (fn: () => Promise<void>) => {
@@ -107,10 +105,10 @@ export default function Me() {
         {s.dailyNudges ? (
           <Row>
             <View style={{ flex: 1 }}>
-              <Field label={t('morningPlan')} value={s.morningPlanTime} onChangeText={(v) => /^\d{2}:\d{2}$/.test(v) && setAndSync({ morningPlanTime: v })} placeholder="08:00" />
+              <TimeField label={t('morningPlan')} value={s.morningPlanTime} onChange={(v) => setAndSync({ morningPlanTime: v })} placeholder="08:00" />
             </View>
             <View style={{ flex: 1 }}>
-              <Field label={t('eveningReview')} value={s.eveningReviewTime} onChangeText={(v) => /^\d{2}:\d{2}$/.test(v) && setAndSync({ eveningReviewTime: v })} placeholder="21:30" />
+              <TimeField label={t('eveningReview')} value={s.eveningReviewTime} onChange={(v) => setAndSync({ eveningReviewTime: v })} placeholder="21:30" />
             </View>
           </Row>
         ) : null}
@@ -132,6 +130,9 @@ export default function Me() {
           }}
         />
       </Glass>
+
+      <VoiceCard />
+      <SmartRemindersCard />
 
       {/* Targets */}
       <Glass style={{ gap: 4 }}>
@@ -172,13 +173,13 @@ export default function Me() {
         <Txt v="label">💾 {t('data')}</Txt>
         <Txt v="caption">{t('dataDesc')}</Txt>
         <Btn kind="soft" icon="archive-outline" title={t('exportJson')} onPress={() => run(exportJSON)} />
-        <Row>
-          <Btn small kind="soft" icon="grid-outline" title={t('exportCsv')} onPress={() => run(exportCSV)} style={{ flex: 1 }} />
-          <Btn small kind="soft" icon="calendar-outline" title={t('exportIcs')} onPress={() => run(exportICS)} style={{ flex: 1 }} />
+        <Row gap={8} style={{ flexWrap: 'wrap' }}>
+          <Btn small kind="soft" icon="grid-outline" title={t('exportCsv')} onPress={() => run(exportCSV)} style={{ flexGrow: 1, flexBasis: 140 }} />
+          <Btn small kind="soft" icon="calendar-outline" title={t('exportIcs')} onPress={() => run(exportICS)} style={{ flexGrow: 1, flexBasis: 140 }} />
         </Row>
-        <Row gap={8}>
-          <Btn small kind="soft" icon="document-text-outline" title={t('exportMd')} onPress={() => run(exportMarkdown)} style={{ flex: 1 }} />
-          <Btn small kind="soft" icon="cash-outline" title={t('exportMoneyCsv')} onPress={() => run(exportMoneyCSV)} style={{ flex: 1 }} />
+        <Row gap={8} style={{ flexWrap: 'wrap' }}>
+          <Btn small kind="soft" icon="document-text-outline" title={t('exportMd')} onPress={() => run(exportMarkdown)} style={{ flexGrow: 1, flexBasis: 140 }} />
+          <Btn small kind="soft" icon="cash-outline" title={t('exportMoneyCsv')} onPress={() => run(exportMoneyCSV)} style={{ flexGrow: 1, flexBasis: 140 }} />
         </Row>
         <Btn
           small
@@ -250,7 +251,7 @@ function Insights() {
       <Txt v="label">📈 {t('insights')}</Txt>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         {items.map(([k, v]) => (
-          <View key={k} style={{ flexBasis: '30%', flexGrow: 1, backgroundColor: c.card, borderRadius: 16, padding: 12, borderWidth: 1, borderColor: c.border }}>
+          <View key={k} style={{ flexBasis: 100, flexGrow: 1, minWidth: 0, backgroundColor: c.card, borderRadius: 16, padding: 12, borderWidth: 1, borderColor: c.border }}>
             <Txt v="h2">{v}</Txt>
             <Txt v="caption" numberOfLines={2}>
               {k}
@@ -275,11 +276,20 @@ function AISettings() {
   const [busy, setBusy] = useState<'models' | 'test' | null>(null);
   const [status, setStatus] = useState('');
 
-  useEffect(() => {
+  // Reset the form when the provider changes (during render, not in an effect).
+  const [seenProvider, setSeenProvider] = useState(ai.provider);
+  if (seenProvider !== ai.provider) {
+    setSeenProvider(ai.provider);
     setKey('');
     setModels([]);
     setStatus('');
-    loadKey(user.id, ai.provider).then((k) => setHasKey(!!k));
+  }
+  useEffect(() => {
+    let live = true;
+    loadKey(user.id, ai.provider).then((k) => live && setHasKey(!!k));
+    return () => {
+      live = false;
+    };
   }, [ai.provider, user.id]);
 
   const setProvider = (p: AIProvider) => setSettings({ ai: { provider: p, model: p === 'none' ? '' : DEFAULT_MODELS[p] } });
