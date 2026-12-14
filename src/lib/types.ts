@@ -1,0 +1,182 @@
+export type ID = string;
+export type DayPart = 'morning' | 'afternoon' | 'evening' | 'anytime';
+export type Repeat = 'none' | 'daily' | 'weekdays' | 'weekly' | 'monthly';
+export type CalendarKind = 'work' | 'personal' | 'family' | 'health' | 'study';
+export type Energy = 'low' | 'medium' | 'high';
+
+export interface Subtask {
+  id: ID;
+  title: string;
+  done: boolean;
+}
+
+export interface Task {
+  id: ID;
+  title: string;
+  notes?: string;
+  /** YYYY-MM-DD, or null for the inbox (unscheduled) */
+  date: string | null;
+  /** HH:MM, 24h */
+  time?: string;
+  durationMin?: number;
+  part: DayPart;
+  calendar: CalendarKind;
+  /** Eisenhower matrix flags */
+  important: boolean;
+  urgent: boolean;
+  /** "Eat the frog" / Most Important Task of the day */
+  mit?: boolean;
+  energy?: Energy;
+  done: boolean;
+  doneAt?: string;
+  goalId?: ID;
+  /** Minutes before the start time to remind. -1 = no reminder */
+  remindBefore?: number;
+  notifIds?: string[];
+  repeat: Repeat;
+  tags: string[];
+  subtasks: Subtask[];
+  /** implementation intention: "If/When X, then I will Y" */
+  ifThen?: string;
+  createdAt: string;
+  /** how many times it was moved to another day (procrastination signal) */
+  postponed?: number;
+}
+
+export interface Note {
+  id: ID;
+  title: string;
+  body: string;
+  pinned: boolean;
+  tags: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Milestone {
+  id: ID;
+  title: string;
+  done: boolean;
+  due?: string;
+}
+
+export type GoalArea = 'health' | 'career' | 'money' | 'learning' | 'relationships' | 'mind' | 'fun' | 'other';
+
+export interface Goal {
+  id: ID;
+  title: string;
+  why?: string;
+  area: GoalArea;
+  targetDate?: string;
+  milestones: Milestone[];
+  /** measurable target, e.g. read 24 books */
+  metric?: { unit: string; target: number; current: number };
+  archived?: boolean;
+  createdAt: string;
+}
+
+export interface Habit {
+  id: ID;
+  title: string;
+  emoji: string;
+  targetPerWeek: number;
+  /** dates YYYY-MM-DD the habit was done */
+  log: string[];
+  reminderTime?: string;
+  notifIds?: string[];
+  cue?: string;
+  goalId?: ID;
+  createdAt: string;
+}
+
+export interface Supplement {
+  id: ID;
+  name: string;
+  dose?: string;
+  color: string;
+}
+
+export interface DayLog {
+  mood?: number; // 1..5
+  energy?: number; // 1..5
+  sleepStart?: string; // HH:MM bed time (previous night)
+  sleepEnd?: string; // HH:MM wake time
+  water?: number; // ml
+  workout?: boolean;
+  steps?: number;
+  sugarFree?: boolean;
+  supplements?: ID[];
+  focusMin?: number;
+  gratitude?: string;
+  reflection?: string;
+  wins?: string;
+  reviewed?: boolean;
+  phoneAwayDone?: boolean;
+}
+
+export interface ChatMessage {
+  id: ID;
+  role: 'user' | 'assistant';
+  text: string;
+  at: string;
+  actions?: string[]; // human readable summary of applied actions
+}
+
+export type AIProvider = 'none' | 'gemini' | 'openrouter';
+export type ThemeMode = 'dark' | 'light' | 'system';
+
+export interface Settings {
+  lang: string;
+  theme: ThemeMode;
+  ai: { provider: AIProvider; model: string };
+  waterGoalMl: number;
+  glassMl: number;
+  bottleMl: number;
+  sleepGoal: [number, number];
+  workoutsPerWeek: number;
+  stepsGoal: number;
+  sugarFreeSince?: string;
+  pomodoro: { focus: number; short: number; long: number; rounds: number };
+  morningPlanTime: string;
+  eveningReviewTime: string;
+  waterReminders: boolean;
+  dailyNudges: boolean;
+  defaultRemindBefore: number;
+  biometricLock: boolean;
+  speakReplies: boolean;
+  weekStartsMonday: boolean;
+  haptics: boolean;
+  habitOfWeekId?: ID;
+  birth?: { date: string; time?: string; city?: string };
+}
+
+export interface FocusSession {
+  id: ID;
+  taskId?: ID;
+  startedAt: string;
+  minutes: number;
+}
+
+export interface AppData {
+  version: number;
+  tasks: Task[];
+  notes: Note[];
+  goals: Goal[];
+  habits: Habit[];
+  supplements: Supplement[];
+  days: Record<string, DayLog>;
+  chats: Record<string, ChatMessage[]>;
+  focus: FocusSession[];
+  settings: Settings;
+  /** ids of scheduled global notifications (morning plan, review, water) */
+  systemNotifIds: string[];
+}
+
+export interface User {
+  id: ID;
+  name: string;
+  email: string;
+  salt: string;
+  hash: string;
+  createdAt: string;
+}

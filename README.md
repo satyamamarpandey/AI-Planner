@@ -1,56 +1,117 @@
-# Welcome to your Expo app 👋
+# 🪐 Lumora Planner
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+A calm, glassy, AI-powered planner for **Android and iOS** (one TypeScript / React Native codebase, built with Expo SDK 58).
+It works fully offline. If you add your own **Gemini** or **OpenRouter** key, a team of AI coaches can plan your days, build your year from your goals, and act inside the app (create tasks, reminders, habits, goals and logs) by text or voice.
 
-## Get started
+## Features
 
-1. Install dependencies
+**Planning**
+- **Today:** greeting, natural-language quick add, Top 3 (MITs), Morning / Afternoon / Evening / Anytime sections, overdue rescue, inbox, completion ring, streak.
+- **Quick add that understands you, offline, in many languages:** "call mom tomorrow 6pm", "gym kal subah 7 baje roz", "dentista mañana a las 10 !", "appel avec Paul demain à 15h", "report friday 14:30 for 45 min #work", "पानी पीना हर दिन 9 बजे".
+- **Brain dump:** empty your head, and it is split into tasks (AI sorts it if a key is set).
+- **My week:** time-block calendar grid. Tap a slot to add, tap a block to edit. Calendar filters (work, personal, family, health, study), a now-line, the day's agenda and an **Eisenhower priority matrix**.
+- **Tasks:** time, duration, reminders, repeats (daily, weekdays, weekly, monthly), subtasks with **AI break-down**, an **if–then plan**, goal links, Top 3, important / urgent flags. Tasks postponed 3 or more times are flagged.
+- **Deep focus:** Pomodoro timer tied to a task. It stays accurate when the phone is locked, notifies at the end, logs focus minutes and keeps the screen awake.
+- **Daily shutdown:** completed and unfinished tasks, carry-over to tomorrow, wins, gratitude, reflection, tomorrow's Top 3, and an AI insight. There is also an AI **weekly review**.
 
-   ```bash
-   npm install
-   ```
+**Goals & habits**
+- **Goal architect:** type or *speak* all your goals for the year. AI creates SMART goals with milestones and metrics, supporting habits with cues and reminders, and the first next steps.
+- Goals: progress rings, milestones, measurable targets, linked tasks.
+- Habits: weekly dots, streaks, cues, daily reminders, and a "Habit of the week" on Today.
 
-2. Start the app
+**Wellness cards (from the reel)**
+- Sleep gauge with a dot-matrix clock, a goal band and "Phone away 30 min before bed".
+- Food & water with an animated glass, plus glass / plus bottle buttons and undo.
+- Move my body: swipe-to-complete workout slider, weekly count and steps.
+- Sugar-free streak with medals.
+- Supplements: tap the pills you've taken.
+- My mind today: mood and energy check-in, a 12-week mood heatmap and an energy sparkline.
 
-   ```bash
-   npx expo start
-   ```
+**AI coaches (bring your own key)**
+- Life planner, Sleep, Food, Fitness, Focus, Calm, Money, and Stars (a horoscope, just for fun).
+- Every coach sees your real context: today's tasks, overdue and upcoming tasks, goals, habits, sleep, water, mood and focus.
+- Coaches reply in **your language** and return structured actions that the app applies for you, shown as "Done for you".
+- Providers: **Gemini** (direct, default model `gemini-flash-latest`) or **OpenRouter** (any model; default `openrouter/auto`). Use "Load models" to pick from the live list (free OpenRouter models are marked 🆓), and "Test" to check your key.
+- Keys are stored in the device's encrypted keychain (iOS Keychain / Android Keystore) and are sent only to the provider you choose. There is no middle server.
 
-In the output, you'll find options to open the app in a
+**Voice**
+- Mic buttons in quick add, brain dump, notes, the task title field, goal architect and coach chat, using on-device speech recognition in your language.
+- Coaches can read replies aloud (text-to-speech). Long-press any message to hear it.
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+**Reminders**
+- Task reminders with **Mark done** and **Snooze 10 min** action buttons.
+- Morning-planning and evening-shutdown rituals, optional water reminders, habit reminders. Everything is localized.
 
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+**Accounts, privacy & your data**
+- Sign up and sign in (several accounts per device). Passwords are salted and hashed; each account's data is kept separate.
+- Optional **Face ID / fingerprint lock**.
+- **Export anytime:** full backup (JSON), tasks (CSV that opens in Excel, UTF-8 safe), calendar (ICS with alarms and repeat rules, for Google / Apple calendars), notes, goals and journal (Markdown). **Restore** from backup.
+- Delete all data with one button.
 
-## Get a fresh project
+**Languages:** English, हिन्दी, Hinglish, Español, Français, Deutsch, Português, বাংলা, தமிழ், Bahasa Indonesia. The UI, notifications, AI replies, speech recognition and dates all follow the chosen language.
 
-When you're ready, run:
+**Design:** dark and light themes, glassmorphism, radial glows, dot-matrix numerals, haptics. Phones get a floating tab bar; tablets and desktops get a sidebar.
+
+## Why these features (the research behind it)
+
+| Feature | Evidence |
+|---|---|
+| If–then plans on tasks and habit cues | Implementation intentions: d≈0.65 on goal attainment across 94 tests (Gollwitzer & Sheeran, 2006); confirmed across 642 tests (Sheeran et al., 2024). Works best when motivation already exists, so it is paired with "why" on goals. |
+| Brain dump + inbox | Writing a plan for unfinished goals reduces their intrusive pull on attention (Masicampo & Baumeister, 2011). |
+| Top 3 / MIT, Eisenhower matrix | Limiting daily priorities beats long lists; separating important from urgent reduces reactive work. |
+| Time blocking, duration estimates, buffers | Counters the planning fallacy (people underestimate durations). The AI planner leaves about 20% buffer. |
+| Pomodoro focus + break nudges | Time-boxing lowers the cost of starting; short breaks reduce fatigue. |
+| Habit streaks, weekly targets, cues | Habits form through context-dependent repetition; automaticity took a median of 66 days in one study (Lally et al., 2010). Weekly targets (not "never miss") avoid all-or-nothing collapse. |
+| Daily shutdown & weekly review | Closing open loops, carrying tasks over deliberately and reflecting improves next-day planning. |
+| Sleep, water, movement and mood next to tasks | Energy drives output. Coaches use these signals, for example scheduling deep work at peak hours. |
+
+## Run it
 
 ```bash
-npm run reset-project
+npm install
+npx expo start          # scan the QR code with Expo Go (most features)
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+**Voice input needs a development or production build** (the speech-recognition module isn't part of Expo Go). Everything else, including AI, reminders and export, works in Expo Go.
 
-### Other setup steps
+### Build installable apps (no Xcode or Android Studio needed)
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+```bash
+npx eas-cli@latest login
+npx eas-cli@latest build -p android --profile preview      # .apk to install directly
+npx eas-cli@latest build -p ios --profile development      # iPhone dev build
+npx eas-cli@latest build -p all --profile production       # store builds
+npx eas-cli@latest submit -p android|ios                    # upload to Play Store / App Store
+```
 
-## Learn more
+Change `ios.bundleIdentifier` and `android.package` in `app.json` (currently `com.lumora.planner`) to your own before publishing.
 
-To learn more about developing your project with Expo, look at the following resources:
+### Get an AI key
+- Gemini: https://aistudio.google.com/app/apikey (free tier available)
+- OpenRouter: https://openrouter.ai/keys (many free models)
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+In the app, open **Me → AI assistant**, choose a provider, paste the key and tap **Test**.
 
-## Join the community
+## Project structure
 
-Join our community of developers creating universal apps.
+```
+src/app/                 screens (Expo Router)
+  (auth)/                sign-in, sign-up
+  (tabs)/                index (Today), week, notes, coaches, goals, me
+  coach/[id].tsx         coach chat
+  focus.tsx, review.tsx, stars.tsx, onboarding.tsx
+src/components/          ui kit, task editor + quick add + mic, wellness cards, widgets (gauge, glass, ring, heatmap…)
+src/lib/
+  ai.ts                  Gemini + OpenRouter client, key storage, model listing
+  assistant.ts           coach personas, context builder, action schema + executor
+  nlp.ts                 offline multilingual quick-add parser
+  notifications.ts       reminders, rituals, actionable notifications
+  voice.ts               speech-to-text + text-to-speech
+  export.ts              JSON / CSV / ICS / Markdown export, backup restore
+src/store/               zustand stores (auth, data, ui) persisted per account
+src/i18n/                10 languages
+```
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+## Notes & limits
+- Accounts are **local to the device** by design (privacy-first, no server). To move to a new phone, export a backup and restore it there. Cloud sync (for example Supabase or Firebase) can be added later on top of the same data model.
+- On the web build, keys use browser storage instead of a keychain, and reminders and voice are unavailable. The web build is meant for quick previews; Android and iOS are the targets.
