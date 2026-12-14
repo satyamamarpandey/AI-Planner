@@ -14,6 +14,7 @@ import { useAuth } from '../../store/auth';
 import { useData } from '../../store/data';
 import { toast, useUI } from '../../store/ui';
 import { useTheme } from '../../theme';
+import { LifeGlance } from '../../components/LifeGlance';
 
 const PARTS: { key: DayPart; emoji: string }[] = [
   { key: 'morning', emoji: '🌅' },
@@ -90,7 +91,7 @@ export default function Today() {
         </View>
         <Row gap={8}>
           {streak > 0 ? <Chip small icon="🔥" label={String(streak)} /> : null}
-          <IconBtn name={c.dark ? 'moon' : 'sunny'} size={18} onPress={() => setSettings({ theme: theme === 'dark' ? 'light' : 'dark' })} label={t('theme')} />
+          <IconBtn name={theme === 'pearl' ? 'contrast' : c.dark ? 'moon' : 'sunny'} size={18} onPress={() => setSettings({ theme: theme === 'dark' ? 'light' : theme === 'light' ? 'pearl' : 'dark' })} label={t('theme')} />
         </Row>
       </Row>
 
@@ -110,6 +111,8 @@ export default function Today() {
           </Row>
         </View>
       </Glass>
+
+      <LifeGlance />
 
       {/* Overdue */}
       {overdue.length ? (

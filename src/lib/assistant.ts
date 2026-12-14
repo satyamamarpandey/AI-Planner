@@ -5,7 +5,9 @@ import { chat, loadKey, parseJSON, type AIMessage } from './ai';
 import { addDaysKey, sleepHours, todayKey, weekKeys } from './date';
 import { syncSystemNotifications } from './notifications';
 import { createTask, editTask } from './tasks';
-import type { CalendarKind, GoalArea, Repeat } from './types';
+import { fmtMoney, monthKey, summarizeMonth } from './life';
+import { addExpense, addGroceries, addRule, upsertBill } from './lifeOps';
+import type { CalendarKind, GoalArea, GroceryCat, MoneyCat, Repeat } from './types';
 
 export type CoachId = 'planner' | 'sleep' | 'food' | 'fitness' | 'focus' | 'mind' | 'money' | 'stars';
 
@@ -115,6 +117,10 @@ or that are the obvious intent (e.g. "remind me to..." => add_task with a remind
 - {"type":"add_habit","title":str,"emoji":str,"targetPerWeek":int,"cue":str? (if-then cue),"reminderTime":"HH:MM"?,"goal":str?}
 - {"type":"log","waterMl":int? (to ADD),"mood":1-5?,"energy":1-5?,"sleepStart":"HH:MM"?,"sleepEnd":"HH:MM"?,"workout":bool?,"steps":int?,"sugarFree":bool?}
 - {"type":"start_focus","minutes":int?,"task":str?}
+- {"type":"add_grocery","items":[{"name":str,"qty":str?,"cat":"produce|dairy|meat|bakery|pantry|frozen|drinks|household|personal|other"?}]}
+- {"type":"add_expense","amount":number,"cat":"groceries|rent|gas|bills|loans|fun|clothes|food|health|other","note":str?,"date":"YYYY-MM-DD"?}
+- {"type":"add_bill","name":str,"amount":number,"dueDay":1-31,"cat":same as add_expense?}
+- {"type":"add_rule","text":str,"emoji":str?}
 Resolve relative dates ("tomorrow", "kal", "mañana", "next Monday") against TODAY below. Use 24h times.
 Never invent tasks the user didn't ask for, except when asked to plan/break down/suggest.`;
 
@@ -151,9 +157,32 @@ function buildContext(): string {
     d.habits.length
       ? `Habits:\n${d.habits.map((h) => `- ${h.emoji} ${h.title}: ${week.filter((k) => h.log.includes(k)).length}/${h.targetPerWeek} this week`).join('\n')}`
       : '',
+    ...lifeContext(d, today),
   ];
   return lines.filter(Boolean).join('\n');
 }
+
+function lifeContext(d: NonNullable<ReturnType<typeof useData.getState>['data']>, today: string): string[] {
+  const cur = d.settings.currency || '$';
+  const open = d.groceries.filter((g) => !g.done);
+  const routine = d.selfcare.days[new Date().getDay()];
+  const done = d.selfcare.log[today] ?? [];
+  const steps = [...routine.morning, ...routine.night, ...routine.hair];
+  const m = summarizeMonth(d.money, monthKey());
+  const month = monthKey();
+  const kept = d.rulesLog[today] ?? [];
+  return [
+    open.length ? `Grocery list (to buy): ${open.map((g) => g.name + (g.qty ? ` (${g.qty})` : '')).join(', ')}` : 'Grocery list: empty',
+    `Skin & hair today (${routine.label}): ${steps.filter((x) => done.includes(x.id)).length}/${steps.length} steps done.`,
+    m.income || d.money.bills.length || m.expensesTotal
+      ? `Money this month (currency ${cur}): income ${fmtMoney(m.income, cur)}, spent ${fmtMoney(m.spent, cur)} (bills ${fmtMoney(m.billsTotal, cur)}, other ${fmtMoney(m.expensesTotal, cur)}), left ${fmtMoney(m.left, cur)}. Top categories: ${m.byCat.slice(0, 4).map((c) => `${c.key} ${fmtMoney(c.amount, cur)}`).join(', ') || '-'}. Unpaid bills: ${d.money.bills.filter((b) => !b.paid.includes(month)).map((b) => `${b.name} ${fmtMoney(b.amount, cur)} due ${b.dueDay}`).join(', ') || 'none'}.`
+      : 'Money: not tracking yet.',
+    d.rules.length ? `Personal rules (kept today ${kept.length}/${d.rules.length}): ${d.rules.map((r) => r.text).join(' | ')}` : '',
+  ];
+}
+
+const GROCERY_KEYS: GroceryCat[] = ['produce', 'dairy', 'meat', 'bakery', 'pantry', 'frozen', 'drinks', 'household', 'personal', 'other'];
+const MONEY_KEYS: MoneyCat[] = ['groceries', 'rent', 'gas', 'bills', 'loans', 'fun', 'clothes', 'food', 'health', 'other'];
 
 export async function getAIConfig() {
   const d = useData.getState().data!;
@@ -295,6 +324,34 @@ export async function applyActions(actions: Action[]): Promise<Pick<AssistantRes
           if (a.steps) parts.push(`👟 ${a.steps}`);
           if (typeof a.sugarFree === 'boolean') parts.push(a.sugarFree ? '🍬 ✓' : '🍬 ✗');
           if (parts.length) applied.push(parts.join(' · '));
+          break;
+        }
+        case 'add_grocery': {
+          const items = (Array.isArray(a.items) ? a.items : a.name ? [a] : [])
+            .filter((x: any) => x?.name)
+            .map((x: any) => ({ name: String(x.name).slice(0, 80), qty: x.qty ? String(x.qty) : undefined, cat: GROCERY_KEYS.includes(x.cat) ? x.cat : undefined }));
+          const added = addGroceries(items);
+          if (added.length) applied.push(`🛒 ${added.map((g) => g.name).join(', ')}`);
+          break;
+        }
+        case 'add_expense': {
+          const amount = Number(a.amount);
+          if (!(amount > 0)) break;
+          addExpense({ amount, cat: MONEY_KEYS.includes(a.cat) ? a.cat : 'other', note: a.note ? String(a.note) : undefined, date: isDate(a.date) ? a.date : todayKey() });
+          applied.push(`💳 ${fmtMoney(amount, st.data!.settings.currency || '$')}${a.note ? ` · ${a.note}` : ''}`);
+          break;
+        }
+        case 'add_bill': {
+          const amount = Number(a.amount);
+          if (!a.name || !(amount > 0)) break;
+          upsertBill({ name: String(a.name), amount, cat: MONEY_KEYS.includes(a.cat) ? a.cat : 'bills', dueDay: Math.min(31, Math.max(1, Number(a.dueDay) || 1)) });
+          applied.push(`🧾 ${a.name} · ${fmtMoney(amount, st.data!.settings.currency || '$')}`);
+          break;
+        }
+        case 'add_rule': {
+          if (!a.text) break;
+          addRule(String(a.text).slice(0, 160), a.emoji || '✦');
+          applied.push(`📜 ${a.text}`);
           break;
         }
         case 'start_focus': {

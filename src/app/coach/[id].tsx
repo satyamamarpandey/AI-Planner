@@ -16,11 +16,11 @@ import { useTheme } from '../../theme';
 const STARTERS: Record<string, string[]> = {
   planner: ['Plan my day', 'Plan my week around my goals', 'I feel overwhelmed, help me prioritize', 'What should I do right now?'],
   sleep: ['Why am I tired even after 8 hours?', 'Build me a wind-down routine', 'How do I fix my sleep schedule?'],
-  food: ['Ideas for a high-protein breakfast', 'How do I stop sugar cravings at night?', 'Plan healthy meals for this week'],
+  food: ['Ideas for a high-protein breakfast', 'How do I stop sugar cravings at night?', 'Plan healthy meals for this week and fill my grocery list', 'What can I cook with what is on my list?'],
   fitness: ['Give me a 15-minute home workout', 'Schedule 3 workouts this week', 'How do I start running?'],
   focus: ["I keep procrastinating on my top task", 'Set up a deep work block for me', 'Start a 25-minute focus session'],
   mind: ['I feel anxious right now', 'Guide me through a 2-minute breathing exercise', 'Help me reframe a bad day'],
-  money: ['Help me make a simple budget', 'How much should my emergency fund be?', 'Create a savings goal for me'],
+  money: ['Help me make a simple budget', 'How much should my emergency fund be?', 'Create a savings goal for me', 'Where is my money going this month?', 'Help me cut spending by 10%'],
   stars: ["What's my horoscope today?"],
 };
 

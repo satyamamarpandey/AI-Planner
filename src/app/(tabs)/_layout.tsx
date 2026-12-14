@@ -2,22 +2,43 @@ import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Tabs } from 'expo-router';
 import React from 'react';
-import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Logo } from '../../components/AuthForm';
 import { Icon, type IconName, Txt } from '../../components/ui';
 import { useT, type TKey } from '../../i18n';
 import { haptic } from '../../lib/tasks';
+import { useAuth } from '../../store/auth';
+import { useData } from '../../store/data';
 import { useTheme } from '../../theme';
 
-const TABS: { name: string; label: TKey; icon: IconName; iconOn: IconName }[] = [
-  { name: 'index', label: 'today', icon: 'sunny-outline', iconOn: 'sunny' },
-  { name: 'week', label: 'myWeek', icon: 'calendar-outline', iconOn: 'calendar' },
-  { name: 'notes', label: 'notes', icon: 'document-text-outline', iconOn: 'document-text' },
-  { name: 'coaches', label: 'coaches', icon: 'chatbubbles-outline', iconOn: 'chatbubbles' },
-  { name: 'goals', label: 'goals', icon: 'flag-outline', iconOn: 'flag' },
-  { name: 'me', label: 'me', icon: 'person-circle-outline', iconOn: 'person-circle' },
-];
+interface TabDef {
+  name: string;
+  label: TKey;
+  icon: IconName;
+  iconOn: IconName;
+}
+
+const ALL: Record<string, TabDef> = {
+  index: { name: 'index', label: 'today', icon: 'sunny-outline', iconOn: 'sunny' },
+  week: { name: 'week', label: 'myWeek', icon: 'calendar-outline', iconOn: 'calendar' },
+  life: { name: 'life', label: 'life', icon: 'apps-outline', iconOn: 'apps' },
+  groceries: { name: 'groceries', label: 'groceries', icon: 'cart-outline', iconOn: 'cart' },
+  selfcare: { name: 'selfcare', label: 'skinHair', icon: 'sparkles-outline', iconOn: 'sparkles' },
+  notes: { name: 'notes', label: 'notebook', icon: 'document-text-outline', iconOn: 'document-text' },
+  money: { name: 'money', label: 'money', icon: 'wallet-outline', iconOn: 'wallet' },
+  rules: { name: 'rules', label: 'rules', icon: 'shield-checkmark-outline', iconOn: 'shield-checkmark' },
+  goals: { name: 'goals', label: 'goals', icon: 'flag-outline', iconOn: 'flag' },
+  coaches: { name: 'coaches', label: 'coaches', icon: 'chatbubbles-outline', iconOn: 'chatbubbles' },
+  me: { name: 'me', label: 'me', icon: 'person-circle-outline', iconOn: 'person-circle' },
+};
+
+/** Bottom bar on phones */
+const PHONE = ['index', 'week', 'life', 'coaches', 'me'];
+/** Sidebar / top bar on tablets & desktop */
+const WIDE_NAV = ['index', 'week', 'groceries', 'selfcare', 'notes', 'money', 'rules', 'goals', 'coaches', 'me'];
+/** Screens reached from the Life hub on phones */
+const LIFE_CHILDREN = ['groceries', 'selfcare', 'notes', 'money', 'rules', 'goals'];
 
 type BarProps = Parameters<NonNullable<React.ComponentProps<typeof Tabs>['tabBar']>>[0];
 
@@ -25,13 +46,15 @@ const WIDE = 900;
 
 export default function TabsLayout() {
   const { width } = useWindowDimensions();
+  const theme = useData((s) => s.data?.settings.theme);
   const wide = width >= WIDE;
+  const top = wide && theme === 'pearl';
   return (
     <Tabs
-      tabBar={(p) => (wide ? <SideBar {...p} /> : <BottomBar {...p} />)}
-      screenOptions={{ headerShown: false, tabBarPosition: wide ? 'left' : 'bottom', sceneStyle: { backgroundColor: 'transparent' } }}>
-      {TABS.map((tb) => (
-        <Tabs.Screen key={tb.name} name={tb.name} />
+      tabBar={(p) => (!wide ? <BottomBar {...p} /> : top ? <TopBar {...p} /> : <SideBar {...p} />)}
+      screenOptions={{ headerShown: false, tabBarPosition: !wide ? 'bottom' : top ? 'top' : 'left', sceneStyle: { backgroundColor: 'transparent' } }}>
+      {Object.keys(ALL).map((n) => (
+        <Tabs.Screen key={n} name={n} />
       ))}
     </Tabs>
   );
@@ -51,15 +74,17 @@ function BottomBar(p: BarProps) {
   const t = useT();
   const insets = useSafeAreaInsets();
   const go = useNav(p);
-  const active = p.state.routes[p.state.index]?.name;
+  const current = p.state.routes[p.state.index]?.name;
+  const active = LIFE_CHILDREN.includes(current) ? 'life' : current;
   const content = (
     <View style={{ flexDirection: 'row', paddingVertical: 8, paddingHorizontal: 6 }}>
-      {TABS.map((tb) => {
-        const on = active === tb.name;
+      {PHONE.map((n) => {
+        const tb = ALL[n];
+        const on = active === n;
         return (
-          <Pressable key={tb.name} onPress={() => go(tb.name)} style={{ flex: 1, alignItems: 'center', gap: 3, paddingVertical: 4 }} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={t(tb.label)}>
-            <View style={{ paddingHorizontal: 14, paddingVertical: 4, borderRadius: 999, backgroundColor: on ? c.accent + '33' : 'transparent' }}>
-              <Icon name={on ? tb.iconOn : tb.icon} size={21} color={on ? c.accent : c.sub} />
+          <Pressable key={n} onPress={() => go(n)} style={{ flex: 1, alignItems: 'center', gap: 3, paddingVertical: 4 }} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={t(tb.label)}>
+            <View style={{ paddingHorizontal: 16, paddingVertical: 5, borderRadius: 999, backgroundColor: on ? c.activeBg : 'transparent' }}>
+              <Icon name={on ? tb.iconOn : tb.icon} size={21} color={on ? c.onActive : c.sub} />
             </View>
             <Text style={{ fontSize: 10.5, fontWeight: on ? '700' : '500', color: on ? c.text : c.sub }} numberOfLines={1}>
               {t(tb.label)}
@@ -76,7 +101,7 @@ function BottomBar(p: BarProps) {
           {content}
         </BlurView>
       ) : (
-        <View style={{ backgroundColor: c.dark ? 'rgba(30,18,46,0.94)' : 'rgba(255,255,255,0.94)' }}>{content}</View>
+        <View style={{ backgroundColor: c.bar }}>{content}</View>
       )}
     </View>
   );
@@ -90,38 +115,66 @@ function SideBar(p: BarProps) {
   const active = p.state.routes[p.state.index]?.name;
   return (
     <View style={{ width: 220, padding: 14, paddingTop: insets.top + 14, paddingBottom: insets.bottom + 14 }}>
-      <View style={{ flex: 1, borderRadius: 28, borderWidth: 1, borderColor: c.border, overflow: 'hidden', padding: 14, gap: 6 }}>
-        <LinearGradient colors={c.dark ? ['rgba(255,255,255,0.07)', 'rgba(120,80,220,0.35)'] : ['rgba(255,255,255,0.8)', 'rgba(200,170,255,0.5)']} style={StyleSheet.absoluteFill} />
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 18 }}>
+      <View style={{ flex: 1, borderRadius: 28, borderWidth: 1, borderColor: c.border, overflow: 'hidden', padding: 14, gap: 4 }}>
+        <LinearGradient colors={c.sidebar} style={StyleSheet.absoluteFill} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 }}>
           <Logo size={38} />
           <View>
             <Txt v="h3">{t('appName')}</Txt>
             <Txt v="caption">Planner</Txt>
           </View>
         </View>
-        {TABS.map((tb) => {
-          const on = active === tb.name;
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 4 }}>
+          {WIDE_NAV.map((n) => {
+            const tb = ALL[n];
+            const on = active === n;
+            return (
+              <Pressable
+                key={n}
+                onPress={() => go(n)}
+                style={({ pressed }) => ({
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 10,
+                  paddingHorizontal: 12,
+                  paddingVertical: 10,
+                  borderRadius: 16,
+                  backgroundColor: on ? c.activeBg : pressed ? c.card : 'transparent',
+                })}>
+                <Icon name={on ? tb.iconOn : tb.icon} size={18} color={on ? c.onActive : c.sub} />
+                <Text style={{ color: on ? c.onActive : c.sub, fontWeight: on ? '700' : '500', fontSize: 14 }}>{t(tb.label)}</Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      </View>
+    </View>
+  );
+}
+
+/** Pill navigation across the top (Pearl theme on wide screens). */
+function TopBar(p: BarProps) {
+  const c = useTheme();
+  const t = useT();
+  const insets = useSafeAreaInsets();
+  const go = useNav(p);
+  const user = useAuth((s) => s.user);
+  const active = p.state.routes[p.state.index]?.name;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: 4 }}>
+      <Pressable onPress={() => go('me')} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: c.cardStrong, borderWidth: 1, borderColor: c.border, alignItems: 'center', justifyContent: 'center' }}>
+        <Txt v="h3">{user?.name?.slice(0, 1).toUpperCase() ?? '🪐'}</Txt>
+      </Pressable>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 2, padding: 4, borderRadius: 999, backgroundColor: c.card, borderWidth: 1, borderColor: c.border }} style={{ flexGrow: 0 }}>
+        {WIDE_NAV.filter((n) => n !== 'me').map((n) => {
+          const on = active === n;
           return (
-            <Pressable
-              key={tb.name}
-              onPress={() => go(tb.name)}
-              style={({ pressed }) => ({
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 10,
-                paddingHorizontal: 12,
-                paddingVertical: 10,
-                borderRadius: 16,
-                backgroundColor: on ? c.cardStrong : pressed ? c.card : 'transparent',
-                borderWidth: on ? 1 : 0,
-                borderColor: c.border,
-              })}>
-              <Icon name={on ? tb.iconOn : tb.icon} size={18} color={on ? c.accent : c.sub} />
-              <Text style={{ color: on ? c.text : c.sub, fontWeight: on ? '700' : '500', fontSize: 14 }}>{t(tb.label)}</Text>
+            <Pressable key={n} onPress={() => go(n)} style={({ pressed }) => ({ paddingHorizontal: 16, paddingVertical: 9, borderRadius: 999, backgroundColor: on ? c.activeBg : pressed ? c.cardStrong : 'transparent' })}>
+              <Text style={{ color: on ? c.onActive : c.text, fontWeight: on ? '700' : '500', fontSize: 14 }}>{t(ALL[n].label)}</Text>
             </Pressable>
           );
         })}
-      </View>
+      </ScrollView>
     </View>
   );
 }

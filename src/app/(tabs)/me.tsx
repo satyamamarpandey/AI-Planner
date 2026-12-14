@@ -6,7 +6,7 @@ import { Btn, Chip, Field, Glass, Icon, Row, Screen, Segmented, Stepper, Toggle,
 import { LANGUAGES, useT } from '../../i18n';
 import { chat, DEFAULT_MODELS, KEY_URLS, listModels, loadKey, saveKey, type ModelInfo } from '../../lib/ai';
 import { addDaysKey, sleepHours, todayKey } from '../../lib/date';
-import { exportCSV, exportICS, exportJSON, exportMarkdown, pickBackup } from '../../lib/export';
+import { exportCSV, exportICS, exportJSON, exportMarkdown, exportMoneyCSV, pickBackup } from '../../lib/export';
 import { ensurePermission, refreshCategory, rescheduleAllTasks, sendTest, syncSystemNotifications } from '../../lib/notifications';
 import type { AIProvider, Settings } from '../../lib/types';
 import { useAuth } from '../../store/auth';
@@ -78,6 +78,7 @@ export default function Me() {
           options={[
             { value: 'dark', label: t('dark') },
             { value: 'light', label: t('light') },
+            { value: 'pearl', label: t('pearl') },
             { value: 'system', label: t('system') },
           ]}
         />
@@ -175,7 +176,10 @@ export default function Me() {
           <Btn small kind="soft" icon="grid-outline" title={t('exportCsv')} onPress={() => run(exportCSV)} style={{ flex: 1 }} />
           <Btn small kind="soft" icon="calendar-outline" title={t('exportIcs')} onPress={() => run(exportICS)} style={{ flex: 1 }} />
         </Row>
-        <Btn small kind="soft" icon="document-text-outline" title={t('exportMd')} onPress={() => run(exportMarkdown)} />
+        <Row gap={8}>
+          <Btn small kind="soft" icon="document-text-outline" title={t('exportMd')} onPress={() => run(exportMarkdown)} style={{ flex: 1 }} />
+          <Btn small kind="soft" icon="cash-outline" title={t('exportMoneyCsv')} onPress={() => run(exportMoneyCSV)} style={{ flex: 1 }} />
+        </Row>
         <Btn
           small
           kind="ghost"

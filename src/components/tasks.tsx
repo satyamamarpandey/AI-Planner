@@ -35,13 +35,13 @@ export function Check({ done, onPress, color }: { done: boolean; onPress: () => 
           height: 24,
           borderRadius: 12,
           borderWidth: 2,
-          borderColor: done ? color ?? c.accent : c.faint,
-          backgroundColor: done ? color ?? c.accent : 'transparent',
+          borderColor: done ? c.checkFill ?? color ?? c.accent : c.faint,
+          backgroundColor: done ? c.checkFill ?? color ?? c.accent : 'transparent',
           alignItems: 'center',
           justifyContent: 'center',
           transform: [{ scale }],
         }}>
-        {done ? <Icon name="checkmark" size={15} color="#1b0f2a" /> : null}
+        {done ? <Icon name="checkmark" size={15} color={c.checkFill ? '#fff' : c.onSolid} /> : null}
       </Animated.View>
     </Pressable>
   );
@@ -466,7 +466,7 @@ export function ToastHost() {
         maxWidth: '90%',
         opacity: op,
         transform: [{ translateY: op.interpolate({ inputRange: [0, 1], outputRange: [-12, 0] }) }],
-        backgroundColor: c.dark ? '#2b1a40' : '#ffffff',
+        backgroundColor: c.sheet,
         borderColor: c.border,
         borderWidth: 1,
         borderRadius: 18,

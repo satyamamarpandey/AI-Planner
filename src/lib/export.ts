@@ -70,6 +70,18 @@ export async function exportCSV() {
   await shareText(`lumora-tasks-${stamp()}.csv`, '\uFEFF' + [header.join(','), ...rows].join('\r\n'), 'text/csv', 'public.comma-separated-values-text');
 }
 
+/** Money: every expense plus each bill (with the months it was paid) and income source. */
+export async function exportMoneyCSV() {
+  const { money, settings } = useData.getState().data!;
+  const header = ['Kind', 'Date / due day', 'Name / note', 'Category', 'Amount', 'Currency', 'Paid months'];
+  const rows = [
+    ...[...money.expenses].sort((a, b) => a.date.localeCompare(b.date)).map((e) => ['expense', e.date, e.note ?? '', e.cat, e.amount, settings.currency, '']),
+    ...money.bills.map((b) => ['bill', b.dueDay, b.name, b.cat, b.amount, settings.currency, b.paid.join(' ')]),
+    ...money.incomes.map((i) => ['income', '', i.name, '', i.amount, settings.currency, '']),
+  ].map((r) => r.map(csvCell).join(','));
+  await shareText(`lumora-money-${stamp()}.csv`, '\uFEFF' + [header.join(','), ...rows].join('\r\n'), 'text/csv', 'public.comma-separated-values-text');
+}
+
 const icsDate = (d: Date) =>
   `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}00Z`;
 const icsEsc = (s: string) => s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
@@ -118,6 +130,29 @@ export async function exportMarkdown() {
   for (const h of d.habits) out.push(`- ${h.emoji} ${h.title} — ${h.targetPerWeek}x/week, done ${h.log.length} times total`);
   out.push('', '## Notes', '');
   for (const n of d.notes) out.push(`### ${n.pinned ? '📌 ' : ''}${n.title || 'Untitled'}`, `_${n.updatedAt.slice(0, 10)}_`, '', n.body, '');
+  if (d.rules.length) {
+    out.push('## My rules', '');
+    for (const r of d.rules) out.push(`- ${r.emoji} ${r.text}`);
+    out.push('');
+  }
+  if (d.groceries.length) {
+    out.push('## Grocery list', '');
+    for (const g of d.groceries) out.push(`- [${g.done ? 'x' : ' '}] ${g.name}${g.qty ? ` (${g.qty})` : ''}`);
+    out.push('');
+  }
+  out.push('## Skin & hair routine', '');
+  const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  d.selfcare.days.forEach((day, i) => {
+    out.push(`### ${WD[i]} — ${day.label}`);
+    for (const [label, list] of [['Morning', day.morning], ['Night', day.night], ['Hair', day.hair]] as const)
+      if (list.length) out.push(`**${label}:** ${list.map((x) => x.name + (x.note ? ` (${x.note})` : '')).join(' → ')}`);
+    out.push('');
+  });
+  if (d.selfcare.products.length) {
+    out.push('**Products:**');
+    for (const p of d.selfcare.products) out.push(`- ${p.name}${p.brand ? ` — ${p.brand}` : ''} (${p.type})${p.openedOn ? ` opened ${p.openedOn}` : ''}`);
+    out.push('');
+  }
   out.push('## Journal', '');
   for (const [day, log] of Object.entries(d.days).sort().reverse()) {
     if (!log.wins && !log.gratitude && !log.reflection) continue;

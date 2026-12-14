@@ -123,7 +123,7 @@ export interface ChatMessage {
 }
 
 export type AIProvider = 'none' | 'gemini' | 'openrouter';
-export type ThemeMode = 'dark' | 'light' | 'system';
+export type ThemeMode = 'dark' | 'light' | 'pearl' | 'system';
 
 export interface Settings {
   lang: string;
@@ -148,6 +148,85 @@ export interface Settings {
   haptics: boolean;
   habitOfWeekId?: ID;
   birth?: { date: string; time?: string; city?: string };
+  currency: string;
+}
+
+// ---------- Groceries ----------
+export type GroceryCat = 'produce' | 'dairy' | 'meat' | 'bakery' | 'pantry' | 'frozen' | 'drinks' | 'household' | 'personal' | 'other';
+export interface GroceryItem {
+  id: ID;
+  name: string;
+  qty?: string;
+  cat: GroceryCat;
+  done: boolean;
+  addedAt: string;
+}
+
+// ---------- Skin & hair ----------
+export type RoutineSection = 'morning' | 'night' | 'hair';
+export interface RoutineStep {
+  id: ID;
+  name: string;
+  note?: string;
+}
+export interface RoutineDay {
+  label: string;
+  morning: RoutineStep[];
+  night: RoutineStep[];
+  hair: RoutineStep[];
+}
+export type ProductType = 'cleanser' | 'toner' | 'serum' | 'moisturizer' | 'spf' | 'treatment' | 'mask' | 'eye' | 'hair' | 'other';
+export interface Product {
+  id: ID;
+  name: string;
+  brand?: string;
+  type: ProductType;
+  notes?: string;
+  openedOn?: string;
+  useWithinMonths?: number;
+}
+export interface SelfCare {
+  /** index = JS weekday (0 = Sunday) */
+  days: RoutineDay[];
+  /** date -> ticked step ids */
+  log: Record<string, ID[]>;
+  products: Product[];
+}
+
+// ---------- Money ----------
+export type MoneyCat = 'groceries' | 'rent' | 'gas' | 'bills' | 'loans' | 'fun' | 'clothes' | 'food' | 'health' | 'other';
+export interface Income {
+  id: ID;
+  name: string;
+  amount: number;
+}
+export interface Bill {
+  id: ID;
+  name: string;
+  amount: number;
+  cat: MoneyCat;
+  dueDay: number;
+  /** months paid, YYYY-MM */
+  paid: string[];
+}
+export interface Expense {
+  id: ID;
+  amount: number;
+  cat: MoneyCat;
+  note?: string;
+  date: string;
+}
+export interface Money {
+  incomes: Income[];
+  bills: Bill[];
+  expenses: Expense[];
+}
+
+// ---------- Rules ----------
+export interface Rule {
+  id: ID;
+  text: string;
+  emoji: string;
 }
 
 export interface FocusSession {
@@ -168,6 +247,14 @@ export interface AppData {
   chats: Record<string, ChatMessage[]>;
   focus: FocusSession[];
   settings: Settings;
+  groceries: GroceryItem[];
+  /** how often each item name was bought (for "Buy again") */
+  groceryFreq: Record<string, number>;
+  selfcare: SelfCare;
+  money: Money;
+  rules: Rule[];
+  /** date -> rule ids kept */
+  rulesLog: Record<string, ID[]>;
   /** ids of scheduled global notifications (morning plan, review, water) */
   systemNotifIds: string[];
 }

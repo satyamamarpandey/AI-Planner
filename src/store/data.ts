@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { randomUUID } from 'expo-crypto';
 import { create } from 'zustand';
 import { addDays, addDaysKey, fromKey, partForTime, toKey, todayKey } from '../lib/date';
+import { currencyFor, emptyMoney, emptySelfCare } from '../lib/life';
 import type {
   AppData,
   ChatMessage,
@@ -41,6 +42,7 @@ export function defaultSettings(lang = 'en'): Settings {
     speakReplies: false,
     weekStartsMonday: true,
     haptics: true,
+    currency: currencyFor(lang),
   };
 }
 
@@ -59,6 +61,12 @@ export function emptyData(lang = 'en'): AppData {
     chats: {},
     focus: [],
     settings: defaultSettings(lang),
+    groceries: [],
+    groceryFreq: {},
+    selfcare: emptySelfCare(),
+    money: emptyMoney(),
+    rules: [],
+    rulesLog: {},
     systemNotifIds: [],
   };
 }
@@ -72,6 +80,12 @@ export function migrate(raw: Partial<AppData>, lang = 'en'): AppData {
     settings: { ...base.settings, ...(raw.settings ?? {}), ai: { ...base.settings.ai, ...(raw.settings?.ai ?? {}) } },
     tasks: (raw.tasks ?? []).map((t) => Object.assign({ tags: [], subtasks: [], repeat: 'none', calendar: 'personal', important: false, urgent: false, part: 'anytime' }, t)),
     supplements: raw.supplements ?? base.supplements,
+    groceries: raw.groceries ?? [],
+    groceryFreq: raw.groceryFreq ?? {},
+    selfcare: raw.selfcare?.days?.length === 7 ? Object.assign({ log: {}, products: [] }, raw.selfcare) : base.selfcare,
+    money: { ...base.money, ...(raw.money ?? {}) },
+    rules: raw.rules ?? [],
+    rulesLog: raw.rulesLog ?? {},
     version: DATA_VERSION,
   } as AppData;
 }
@@ -85,6 +99,8 @@ interface DataState {
   unload: () => void;
   replaceAll: (d: AppData) => void;
   wipe: () => Promise<void>;
+  /** generic immutable update for feature modules */
+  mutate: (fn: (d: AppData) => AppData) => void;
   // tasks
   addTask: (t: NewTask) => Task;
   updateTask: (id: string, patch: Partial<Task>) => void;
@@ -144,6 +160,7 @@ export const useData = create<DataState>((set, get) => {
       if (!raw) scheduleSave(userId, data);
     },
     unload: () => set({ userId: null, data: null }),
+    mutate: (fn) => mutate(fn),
     replaceAll: (d) => mutate(() => migrate(d)),
     wipe: async () => {
       const { userId } = get();
@@ -219,7 +236,7 @@ export const useData = create<DataState>((set, get) => {
       const existing = n.id ? get().data?.notes.find((x) => x.id === n.id) : undefined;
       const note: Note = existing
         ? { ...existing, ...n, updatedAt: nowIso() }
-        : { id: uid(), title: '', body: '', pinned: false, tags: [], createdAt: nowIso(), updatedAt: nowIso(), ...n } as Note;
+        : { title: '', body: '', pinned: false, tags: [], createdAt: nowIso(), updatedAt: nowIso(), ...n, id: n.id || uid() } as Note;
       mutate((d) => ({ ...d, notes: existing ? d.notes.map((x) => (x.id === note.id ? note : x)) : [note, ...d.notes] }));
       return note;
     },
@@ -227,7 +244,7 @@ export const useData = create<DataState>((set, get) => {
 
     upsertGoal: (g) => {
       const existing = g.id ? get().data?.goals.find((x) => x.id === g.id) : undefined;
-      const goal: Goal = existing ? { ...existing, ...g } : { id: uid(), area: 'other', milestones: [], createdAt: nowIso(), ...g };
+      const goal: Goal = existing ? { ...existing, ...g } : { area: 'other', milestones: [], createdAt: nowIso(), ...g, id: g.id || uid() };
       mutate((d) => ({ ...d, goals: existing ? d.goals.map((x) => (x.id === goal.id ? goal : x)) : [...d.goals, goal] }));
       return goal;
     },
@@ -242,7 +259,7 @@ export const useData = create<DataState>((set, get) => {
       const existing = h.id ? get().data?.habits.find((x) => x.id === h.id) : undefined;
       const habit: Habit = existing
         ? { ...existing, ...h }
-        : { id: uid(), emoji: '✨', targetPerWeek: 7, log: [], createdAt: nowIso(), ...h };
+        : { emoji: '✨', targetPerWeek: 7, log: [], createdAt: nowIso(), ...h, id: h.id || uid() };
       mutate((d) => ({ ...d, habits: existing ? d.habits.map((x) => (x.id === habit.id ? habit : x)) : [...d.habits, habit] }));
       return habit;
     },
@@ -286,7 +303,13 @@ export const useData = create<DataState>((set, get) => {
         };
       }),
 
-    setSettings: (patch) => mutate((d) => ({ ...d, settings: { ...d.settings, ...patch } })),
+    setSettings: (patch) =>
+      mutate((d) => {
+        const next = { ...d.settings, ...patch };
+        // Follow the language's currency until the user picks one themselves.
+        if (patch.lang && !patch.currency && d.settings.currency === currencyFor(d.settings.lang)) next.currency = currencyFor(patch.lang);
+        return { ...d, settings: next };
+      }),
     setSystemNotifIds: (ids) => mutate((d) => ({ ...d, systemNotifIds: ids })),
   };
 });

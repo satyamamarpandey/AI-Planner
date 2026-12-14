@@ -172,7 +172,7 @@ export function Btn({
 }) {
   const c = useTheme();
   const h = small ? 36 : 48;
-  const fg = kind === 'primary' ? '#1b0f2a' : kind === 'danger' ? c.danger : c.text;
+  const fg = kind === 'primary' ? c.onPrimary : kind === 'danger' ? c.danger : c.text;
   const inner = (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: h, paddingHorizontal: small ? 14 : 20 }}>
       {loading ? <ActivityIndicator color={fg} size="small" /> : icon ? <Icon name={icon} size={small ? 16 : 18} color={fg} /> : null}
@@ -191,7 +191,7 @@ export function Btn({
       accessibilityLabel={title}
       style={({ pressed }) => [{ opacity: disabled ? 0.45 : pressed ? 0.8 : 1, borderRadius: radius.pill, overflow: 'hidden' }, style]}>
       {kind === 'primary' ? (
-        <LinearGradient colors={['#e9dcff', '#f7c2de']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
+        <LinearGradient colors={c.primary} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
           {inner}
         </LinearGradient>
       ) : (
@@ -224,14 +224,14 @@ export function IconBtn({ name, onPress, size = 20, color, active, label, style 
           borderRadius: 999,
           alignItems: 'center',
           justifyContent: 'center',
-          backgroundColor: active ? c.accent : c.cardStrong,
+          backgroundColor: active ? c.solid : c.cardStrong,
           borderWidth: 1,
           borderColor: c.border,
           opacity: pressed ? 0.7 : 1,
         },
         style,
       ]}>
-      <Icon name={name} size={size} color={active ? '#1b0f2a' : color ?? c.text} />
+      <Icon name={name} size={size} color={active ? c.onSolid : color ?? c.text} />
     </Pressable>
   );
 }
@@ -303,8 +303,8 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
       {options.map((o) => {
         const on = o.value === value;
         return (
-          <Pressable key={o.value} onPress={() => onChange(o.value)} style={{ flex: 1, paddingVertical: 8, borderRadius: 999, backgroundColor: on ? c.cardStrong : 'transparent', alignItems: 'center' }}>
-            <Text style={{ color: on ? c.text : c.sub, fontWeight: on ? '700' : '500', fontSize: 13 }} numberOfLines={1}>
+          <Pressable key={o.value} onPress={() => onChange(o.value)} style={{ flex: 1, paddingVertical: 8, paddingHorizontal: 6, borderRadius: 999, backgroundColor: on ? c.activeBg : 'transparent', alignItems: 'center' }}>
+            <Text style={{ color: on ? c.onActive : c.sub, fontWeight: on ? '700' : '500', fontSize: 13 }} numberOfLines={1}>
               {o.label}
             </Text>
           </Pressable>
@@ -354,7 +354,7 @@ export function Sheet({ visible, onClose, children, title, right }: { visible: b
         <View
           style={{
             maxHeight: '92%',
-            backgroundColor: c.dark ? '#1f1230' : '#fbf7ff',
+            backgroundColor: c.sheet,
             borderTopLeftRadius: 28,
             borderTopRightRadius: 28,
             borderWidth: 1,

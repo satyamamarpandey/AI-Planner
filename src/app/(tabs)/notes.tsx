@@ -8,6 +8,7 @@ import type { Note } from '../../lib/types';
 import { useData } from '../../store/data';
 import { toast } from '../../store/ui';
 import { useTheme } from '../../theme';
+import { PageHeader } from '../../components/PageHeader';
 
 export default function Notes() {
   const t = useT();
@@ -26,10 +27,7 @@ export default function Notes() {
 
   return (
     <Screen>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <Txt v="h1">{t('notes')}</Txt>
-        <Btn small title={t('newNote')} icon="add" onPress={() => setEditing('new')} />
-      </Row>
+      <PageHeader title={t('notebook')} right={<Btn small title={t('newNote')} icon="add" onPress={() => setEditing('new')} />} />
       <Field value={q} onChangeText={setQ} placeholder={t('search')} right={<Icon name="search" size={16} color={c.sub} />} />
       {list.length === 0 ? <Empty emoji="📝" text={t('noNotes')} /> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>

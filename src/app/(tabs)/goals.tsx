@@ -13,6 +13,7 @@ import type { Goal, GoalArea, Habit } from '../../lib/types';
 import { uid, useData } from '../../store/data';
 import { toast } from '../../store/ui';
 import { AREA_EMOJI, useTheme } from '../../theme';
+import { PageHeader } from '../../components/PageHeader';
 
 const AREAS: GoalArea[] = ['health', 'career', 'money', 'learning', 'relationships', 'mind', 'fun', 'other'];
 const areaKey = (a: GoalArea) => `area${a[0].toUpperCase()}${a.slice(1)}` as TKey;
@@ -54,13 +55,7 @@ export default function Goals() {
 
   return (
     <Screen>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <View style={{ flex: 1 }}>
-          <Txt v="h1">{t('goals')}</Txt>
-          <Txt v="sub">{t('goalsSub')}</Txt>
-        </View>
-        <Btn small title={t('newGoal')} icon="add" onPress={() => setGoalEdit('new')} />
-      </Row>
+      <PageHeader title={t('goals')} sub={t('goalsSub')} right={<Btn small title={t('newGoal')} icon="add" onPress={() => setGoalEdit('new')} />} />
 
       <Pressable onPress={() => setArchitect(true)}>
         <LinearGradient colors={['#8f6bff', '#f49ac4']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 24, padding: 18, flexDirection: 'row', alignItems: 'center', gap: 14 }}>

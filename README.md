@@ -27,6 +27,14 @@ It works fully offline. If you add your own **Gemini** or **OpenRouter** key, a 
 - Supplements: tap the pills you've taken.
 - My mind today: mood and energy check-in, a 12-week mood heatmap and an energy sparkline.
 
+**Life hub (Groceries, Skin & Hair, Money, Rules)**
+- **Groceries:** type or speak several items at once ("milk, 6 eggs, 2 kg rice"). Items are sorted by aisle automatically (works in 10 languages), duplicates merge, there are "Buy again" suggestions from your history, and you can share the list to WhatsApp or Messages. **Plan meals & make list** asks the food coach for a 5-day plan and fills in the missing ingredients.
+- **Skin & Hair:** a weekly routine with named days (Exfoliate night, Retinol night, Recovery · wash day…). Morning skin, night skin and hair cards each have tick circles and step counts. The ⇄ button on a step edits it, moves it between sections, reorders it, copies it to other days or deletes it. Also: "+ Add step", "Rename day" and "Reset to default". A **Products** shelf flags products that have expired or expire soon after opening.
+- **Money:** month and week views with a navigator. Shows "Left this month" (income − spent), income source cards, a stacked category bar, and quick expense entry (amount, what for, date, category chips). Also a monthly bills checklist with due dates and paid state per month, "Where it went" bars and a "Spending by week" chart. The currency follows your language and can be changed.
+- **Rules:** personal rules you decide once, with a daily "kept" tick, streaks and research-backed ideas.
+- **At a glance** on Today shows routine progress, items to buy and money left.
+- Coaches can act on all of these: "add paneer and spinach to my list", "I spent 450 on dinner", "add my wifi bill, 799 on the 7th", "make a rule: no food delivery on weekdays".
+
 **AI coaches (bring your own key)**
 - Life planner, Sleep, Food, Fitness, Focus, Calm, Money, and Stars (a horoscope, just for fun).
 - Every coach sees your real context: today's tasks, overdue and upcoming tasks, goals, habits, sleep, water, mood and focus.
@@ -45,12 +53,12 @@ It works fully offline. If you add your own **Gemini** or **OpenRouter** key, a 
 **Accounts, privacy & your data**
 - Sign up and sign in (several accounts per device). Passwords are salted and hashed; each account's data is kept separate.
 - Optional **Face ID / fingerprint lock**.
-- **Export anytime:** full backup (JSON), tasks (CSV that opens in Excel, UTF-8 safe), calendar (ICS with alarms and repeat rules, for Google / Apple calendars), notes, goals and journal (Markdown). **Restore** from backup.
+- **Export anytime:** full backup (JSON), tasks (CSV that opens in Excel, UTF-8 safe), expenses and bills (CSV), calendar (ICS with alarms and repeat rules, for Google / Apple calendars), notes, goals, rules, groceries, skin and hair routine and journal (Markdown). **Restore** from backup.
 - Delete all data with one button.
 
 **Languages:** English, हिन्दी, Hinglish, Español, Français, Deutsch, Português, বাংলা, தமிழ், Bahasa Indonesia. The UI, notifications, AI replies, speech recognition and dates all follow the chosen language.
 
-**Design:** dark and light themes, glassmorphism, radial glows, dot-matrix numerals, haptics. Phones get a floating tab bar; tablets and desktops get a sidebar.
+**Design:** three themes: **Dark** (purple glass), **Light**, and **Pearl** (neutral grey and white glass with black pills and green ticks). Plus radial glows, dot-matrix numerals and haptics. Phones get a floating tab bar (Today, My week, Life, Coaches, Me). Tablets and desktops get a sidebar, or a top pill navigation bar in Pearl. Change the theme in Me → Appearance, or tap the sun/moon icon on Today to cycle through them.
 
 ## Why these features (the research behind it)
 
@@ -97,7 +105,8 @@ In the app, open **Me → AI assistant**, choose a provider, paste the key and t
 ```
 src/app/                 screens (Expo Router)
   (auth)/                sign-in, sign-up
-  (tabs)/                index (Today), week, notes, coaches, goals, me
+  (tabs)/                index (Today), week, life (hub), groceries, selfcare, money,
+                         rules, notes (Notebook), goals, coaches, me
   coach/[id].tsx         coach chat
   focus.tsx, review.tsx, stars.tsx, onboarding.tsx
 src/components/          ui kit, task editor + quick add + mic, wellness cards, widgets (gauge, glass, ring, heatmap…)
@@ -108,6 +117,7 @@ src/lib/
   notifications.ts       reminders, rituals, actionable notifications
   voice.ts               speech-to-text + text-to-speech
   export.ts              JSON / CSV / ICS / Markdown export, backup restore
+  life.ts, lifeOps.ts    groceries, skin & hair, money and rules helpers + state operations
 src/store/               zustand stores (auth, data, ui) persisted per account
 src/i18n/                10 languages
 ```
