@@ -274,6 +274,25 @@ export interface FocusSession {
   minutes: number;
 }
 
+/** Repeating personal reminder: "drink water every 2 hours", "medicine at 9 and 21". */
+export type ReminderKind = 'water' | 'stretch' | 'eyes' | 'medicine' | 'walk' | 'winddown' | 'custom';
+export interface Reminder {
+  id: ID;
+  kind: ReminderKind;
+  title: string;
+  emoji: string;
+  /** every: repeat through the day between `from` and `until`; times: at fixed times */
+  mode: 'every' | 'times';
+  everyMin: number;
+  from: string;
+  until: string;
+  times: string[];
+  /** JS weekdays (0 = Sunday). All 7 = every day. */
+  days: number[];
+  enabled: boolean;
+  createdAt: string;
+}
+
 export interface AppData {
   version: number;
   tasks: Task[];
@@ -293,6 +312,7 @@ export interface AppData {
   rules: Rule[];
   /** date -> rule ids kept */
   rulesLog: Record<string, ID[]>;
+  reminders: Reminder[];
   /** ids of scheduled global notifications (morning plan, review, water) */
   systemNotifIds: string[];
 }

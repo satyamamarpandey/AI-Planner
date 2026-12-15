@@ -24,6 +24,8 @@ export default function Life() {
   const activeGoals = d.goals.filter((g) => !g.archived).length;
 
   const tiles: { route: string; emoji: string; title: TKey; stat: string }[] = [
+    { route: '/wellness', emoji: '💧', title: 'wellness', stat: `${d.days[today]?.water ?? 0} / ${d.settings.waterGoalMl} ml` },
+    { route: '/coaches', emoji: '💬', title: 'coaches', stat: t('coachesSub') },
     { route: '/groceries', emoji: '🛒', title: 'groceries', stat: t('itemsToBuy', { n: toBuy }) },
     { route: '/selfcare', emoji: '🧴', title: 'skinHair', stat: `${routine.label} · ${ticked}/${steps}` },
     { route: '/money', emoji: '💸', title: 'money', stat: `${t('left')}: ${fmtMoney(sum.left, d.settings.currency, t.language.intl)}` },

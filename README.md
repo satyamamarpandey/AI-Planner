@@ -14,6 +14,12 @@ It works fully offline. If you add your own **Gemini** or **OpenRouter** key, a 
 - **Deep focus:** Pomodoro timer tied to a task. It stays accurate when the phone is locked, notifies at the end, logs focus minutes and keeps the screen awake.
 - **Daily shutdown:** completed and unfinished tasks, carry-over to tomorrow, wins, gratitude, reflection, tomorrow's Top 3, and an AI insight. There is also an AI **weekly review**.
 
+**Reminders (own tab)**
+- **Repeating reminders** with real phone notifications: *Drink water* every 2 h from 09:00 to 21:00, *Stand up & stretch*, *Rest your eyes*, *Take medicine* at set times, *Go for a walk*, *Wind down for bed*, or your own. One tap from Quick start, or say "remind me to drink water every 2 hours".
+- Pick an interval (30 min – 4 h) and a time window, or exact times, and which days (every day / weekdays / weekends). The preview shows how many times a day it fires.
+- Notifications have **Done** and **Snooze** buttons. Tapping Done on a water reminder logs a glass.
+- Daily check-ins (morning plan, evening review), spoken reminders (off / always / scheduled hours) and task reminder defaults also live here.
+
 **Voice assistant (Jarvis-style)**
 - A floating **arc-reactor orb** on every screen. Tap it and speak, or type. **Long-press** for your daily briefing.
 - **Name it yourself:** Lumi, Jarvis, Friday, Nova, Sakhi, Luna, or anything you like. It greets you by name and replies out loud at the speed you choose.
@@ -28,6 +34,7 @@ It works fully offline. If you add your own **Gemini** or **OpenRouter** key, a 
   | "add milk and 6 eggs to groceries" | Groceries (two items) |
   | "wifi bill 799 due on the 7th" | Money → bills (monthly reminder) |
   | "my salary is 85000" | Money → income |
+  | "remind me to drink water every 2 hours" / "har 2 ghante paani" | Reminders → repeating water reminder |
   | "note: door code 4512" | Notebook |
   | "new rule: no phone in bed" | Rules |
   | "drank 500 ml water", "walked 8000 steps", "mood 4" | Wellness logs |
@@ -94,7 +101,7 @@ It works fully offline. If you add your own **Gemini** or **OpenRouter** key, a 
 
 **Languages:** English, हिन्दी, Hinglish, Español, Français, Deutsch, Português, বাংলা, தமிழ், Bahasa Indonesia. The UI, notifications, AI replies, speech recognition and dates all follow the chosen language.
 
-**Design:** three themes: **Dark** (purple glass), **Light**, and **Pearl** (neutral grey and white glass with black pills and green ticks). Plus radial glows, dot-matrix numerals and haptics. Phones get a floating tab bar (Today, My week, Life, Coaches, Me). Tablets and desktops get a sidebar, or a top pill navigation bar in Pearl. Change the theme in Me → Appearance, or tap the sun/moon icon on Today to cycle through them.
+**Design:** three themes: **Dark** (purple glass), **Light**, and **Pearl** (neutral grey and white glass with black pills and green ticks). Plus radial glows, dot-matrix numerals and haptics. Phones get a simple floating tab bar (Today, My week, Reminders, Life, Me). Health tracking (water, sleep, movement, mind, supplements) lives in Life → Wellness, and settings in Me are folded into sections you open when you need them. Tablets and desktops get a sidebar, or a top pill navigation bar in Pearl. Change the theme in Me → Appearance & language.
 
 ## Why these features (the research behind it)
 
@@ -141,7 +148,7 @@ In the app, open **Me → AI assistant**, choose a provider, paste the key and t
 ```
 src/app/                 screens (Expo Router)
   (auth)/                sign-in, sign-up
-  (tabs)/                index (Today), week, life (hub), groceries, selfcare, money,
+  (tabs)/                index (Today), week, reminders, life (hub), wellness, groceries, selfcare, money,
                          rules, notes (Notebook), goals, coaches, me
   coach/[id].tsx         coach chat
   focus.tsx, review.tsx, stars.tsx, onboarding.tsx

@@ -74,7 +74,7 @@ export default function Onboarding() {
         </Txt>
       </View>
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8 }}>
         {LANGUAGES.map((l) => (
           <Chip key={l.code} small label={l.label} active={lang === l.code} onPress={() => setSettings({ lang: l.code })} />
         ))}

@@ -1,9 +1,8 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { QuickAdd, TaskRow } from '../../components/tasks';
 import { Btn, Chip, Empty, Glass, IconBtn, Row, SectionHeader, Screen, Txt } from '../../components/ui';
-import { HabitOfWeekCard, MindCard, MoveCard, SleepCard, SugarCard, SupplementsCard, WaterCard } from '../../components/wellness';
 import { Ring } from '../../components/widgets';
 import { useT } from '../../i18n';
 import { askCoach, hasAI, PROMPTS } from '../../lib/assistant';
@@ -43,11 +42,8 @@ function useStreak(tasks: Task[]) {
 export default function Today() {
   const t = useT();
   const c = useTheme();
-  const { width } = useWindowDimensions();
   const user = useAuth((s) => s.user);
   const tasks = useData((s) => s.data!.tasks);
-  const theme = useData((s) => s.data!.settings.theme);
-  const setSettings = useData((s) => s.setSettings);
   const openEditor = useUI((s) => s.openEditor);
   const [showDone, setShowDone] = useState(false);
   const [planning, setPlanning] = useState(false);
@@ -61,7 +57,6 @@ export default function Today() {
   const mits = open.filter((x) => x.mit);
   const inbox = tasks.filter((x) => !x.done && !x.date);
   const progress = todays.length ? done.length / todays.length : 0;
-  const wide = width >= 700;
 
   const planDay = async () => {
     if (!(await hasAI())) {
@@ -89,10 +84,7 @@ export default function Today() {
             {t(greetingKey())}, {user?.name?.split(' ')[0]}
           </Txt>
         </View>
-        <Row gap={8}>
-          {streak > 0 ? <Chip small icon="🔥" label={String(streak)} /> : null}
-          <IconBtn name={theme === 'pearl' ? 'contrast' : c.dark ? 'moon' : 'sunny'} size={18} onPress={() => setSettings({ theme: theme === 'dark' ? 'light' : theme === 'light' ? 'pearl' : 'dark' })} label={t('theme')} />
-        </Row>
+        {streak > 0 ? <Chip small icon="🔥" label={String(streak)} /> : null}
       </Row>
 
       <QuickAdd />
@@ -107,7 +99,7 @@ export default function Today() {
           <Row gap={8} style={{ flexWrap: 'wrap' }}>
             <Btn small title={t('planMyDay')} icon="sparkles" onPress={planDay} loading={planning} />
             <Btn small kind="soft" title={t('focusNow')} icon="timer-outline" onPress={() => router.push('/focus')} />
-            <Btn small kind="ghost" title={t('reviewToday')} icon="moon-outline" onPress={() => router.push('/review')} />
+            {new Date().getHours() >= 17 ? <Btn small kind="ghost" title={t('reviewToday')} icon="moon-outline" onPress={() => router.push('/review')} /> : null}
           </Row>
         </View>
       </Glass>
@@ -134,15 +126,19 @@ export default function Today() {
         </Glass>
       ) : null}
 
-      {/* Top 3 */}
-      <Glass style={{ gap: 4 }}>
-        <SectionHeader title={t('top3')} icon="⭐" />
-        {mits.length ? mits.map((x) => <TaskRow key={x.id} task={x} />) : <Txt v="caption">{t('top3Hint')}</Txt>}
-      </Glass>
+      {/* Top 3 (only when the person has starred something) */}
+      {mits.length ? (
+        <Glass style={{ gap: 4 }}>
+          <SectionHeader title={t('top3')} icon="⭐" />
+          {mits.map((x) => (
+            <TaskRow key={x.id} task={x} />
+          ))}
+        </Glass>
+      ) : null}
 
       {/* Schedule */}
       <Glass style={{ gap: 2 }}>
-        {open.length === 0 && done.length === 0 ? <Empty emoji="🌸" text={t('noTasks')} /> : null}
+        {open.length === 0 && done.length === 0 ? <Empty emoji="🌸" text={`${t('noTasks')}\n${t('top3Hint')}`} /> : null}
         {PARTS.map((p) => {
           const list = open.filter((x) => x.part === p.key && !x.mit);
           if (!list.length) return null;
@@ -178,17 +174,6 @@ export default function Today() {
         </Glass>
       ) : null}
 
-      {/* Wellness grid */}
-      <View style={{ flexDirection: wide ? 'row' : 'column', gap: 14, flexWrap: 'wrap' }}>
-        {[SleepCard, WaterCard, MoveCard, SugarCard, HabitOfWeekCard, SupplementsCard].map((Card, i) => (
-          <View key={i} style={wide ? { flexBasis: width >= 1100 ? '31%' : '48%', flexGrow: 1 } : undefined}>
-            <Card />
-          </View>
-        ))}
-      </View>
-
-      <MindCard />
-      <Text style={{ textAlign: 'center', color: c.faint, fontSize: 12, marginTop: 4 }}>✦ {t('tagline')} ✦</Text>
     </Screen>
   );
 }

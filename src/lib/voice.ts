@@ -54,6 +54,7 @@ export function onSpeakingChange(fn: (s: boolean) => void) {
   };
 }
 
+const SILENCE_MS = 1800;
 const PLANNER_WORDS = ['remind me', 'tomorrow', 'today', 'meeting', 'gym', 'focus', 'grocery list', 'spent', 'bill', 'kal', 'aaj', 'baje'];
 
 export interface VoiceOptions {
@@ -78,6 +79,19 @@ export function useVoice(lang: string, onFinal: (text: string) => void, opts: Vo
   const [error, setError] = useState<string | null>(null);
   const [myId] = useState(() => ++seq);
   const finalRef = useRef('');
+  /** Latest words heard (interim or final) — used when a phone never sends a final result. */
+  const lastRef = useRef('');
+  /** One delivery per push-to-talk session, whichever path gets there first. */
+  const deliveredRef = useRef(false);
+  const deliverRef = useRef<(text: string) => void>(() => {});
+  const timers = useRef<{ silence?: ReturnType<typeof setTimeout>; hard?: ReturnType<typeof setTimeout>; max?: ReturnType<typeof setTimeout> }>({});
+  const clearTimers = () => {
+    const t = timers.current;
+    if (t.silence) clearTimeout(t.silence);
+    if (t.hard) clearTimeout(t.hard);
+    if (t.max) clearTimeout(t.max);
+    timers.current = {};
+  };
   const cb = useRef(onFinal);
   const o = useRef(opts);
   // Keep the latest callbacks without re-subscribing the native listeners.
@@ -90,19 +104,67 @@ export function useVoice(lang: string, onFinal: (text: string) => void, opts: Vo
     const m = mod();
     if (!m) return;
     const mine = () => owner === myId;
+    // Push-to-talk: hand the words over once, then release the microphone right away.
+    const deliver = (text: string) => {
+      if (deliveredRef.current) return;
+      deliveredRef.current = true;
+      clearTimers();
+      const clean = text.trim();
+      setListening(false);
+      setPartial('');
+      o.current.onVolume?.(0);
+      finalRef.current = '';
+      lastRef.current = '';
+      if (owner === myId) {
+        try {
+          m.abort();
+        } catch {}
+        setOwner(null);
+      }
+      if (clean) cb.current(clean);
+    };
+    deliverRef.current = deliver;
+    // If another screen takes the microphone, this one is no longer listening.
+    const onOwner = () => {
+      if (owner !== myId) {
+        clearTimers();
+        setListening(false);
+        setPartial('');
+      }
+    };
+    ownerListeners.add(onOwner);
+    // Some Android recognizers keep listening long after the person stops talking (or never send a
+    // final result). After a short silence we stop them ourselves, and if they still don't finish,
+    // we use the last words they reported.
+    const armSilence = () => {
+      if (o.current.continuous) return;
+      const t = timers.current;
+      if (t.silence) clearTimeout(t.silence);
+      t.silence = setTimeout(() => {
+        if (!mine() || deliveredRef.current) return;
+        try {
+          m.stop();
+        } catch {}
+        t.hard = setTimeout(() => mine() && deliver(finalRef.current || lastRef.current), 1500);
+      }, SILENCE_MS);
+    };
     const subs = [
       m.addListener('start', () => mine() && setListening(true)),
       m.addListener('result', (e: any) => {
         if (!mine()) return;
         const text: string = e.results?.[0]?.transcript ?? '';
+        if (text) lastRef.current = text;
         setPartial(text);
         o.current.onPartial?.(text);
         if (e.isFinal) {
           if (o.current.continuous) {
             if (text.trim()) cb.current(text.trim());
             setPartial('');
-          } else finalRef.current = text;
-        }
+          } else {
+            finalRef.current = text;
+            deliver(text || lastRef.current);
+          }
+        } else if (text) armSilence();
       }),
       m.addListener('volumechange', (e: any) => {
         if (!mine()) return;
@@ -112,20 +174,26 @@ export function useVoice(lang: string, onFinal: (text: string) => void, opts: Vo
       m.addListener('error', (e: any) => {
         if (!mine()) return;
         if (e.error !== 'no-speech' && e.error !== 'aborted' && e.error !== 'speech-timeout') setError(e.message ?? e.error);
+        // An error ends the session; still use whatever was heard.
+        if (!o.current.continuous && lastRef.current) deliver(lastRef.current);
       }),
       m.addListener('end', () => {
         if (!mine()) return;
+        if (!o.current.continuous) {
+          deliver(finalRef.current || lastRef.current);
+          return;
+        }
+        clearTimers();
         setListening(false);
         o.current.onVolume?.(0);
-        const text = (finalRef.current || '').trim();
         setPartial('');
-        finalRef.current = '';
         setOwner(null);
-        if (text && !o.current.continuous) cb.current(text);
       }),
     ];
     return () => {
       subs.forEach((s: any) => s?.remove?.());
+      ownerListeners.delete(onOwner);
+      clearTimers();
       if (owner === myId) {
         try {
           m.abort();
@@ -134,6 +202,21 @@ export function useVoice(lang: string, onFinal: (text: string) => void, opts: Vo
       }
     };
   }, [myId]);
+
+  /** Ask the recognizer to finish; if it doesn't within 1.5 s, use what it heard so far. */
+  const finishSoon = useCallback(() => {
+    if (owner !== myId || deliveredRef.current) return;
+    try {
+      mod()?.stop();
+    } catch {}
+    if (o.current.continuous) return;
+    const t = timers.current;
+    if (t.hard) clearTimeout(t.hard);
+    t.hard = setTimeout(() => {
+      if (owner === myId) deliverRef.current(finalRef.current || lastRef.current);
+    }, 1500);
+  }, [myId]);
+  const stop = finishSoon;
 
   const start = useCallback(async () => {
     setError(null);
@@ -156,33 +239,36 @@ export function useVoice(lang: string, onFinal: (text: string) => void, opts: Vo
         } catch {}
       }
       finalRef.current = '';
+      lastRef.current = '';
+      deliveredRef.current = false;
+      clearTimers();
       setOwner(myId);
+      // Optimistic: some phones send 'start' late (or never), the UI should react immediately.
+      setListening(true);
       m.start({
         lang,
         interimResults: true,
         continuous: !!o.current.continuous,
-        addsPunctuation: true,
+        // Punctuation only exists on iOS and Android 13+ on-device; asking for it elsewhere can break recognition.
+        addsPunctuation: Platform.OS === 'ios',
         contextualStrings: [...PLANNER_WORDS, ...(o.current.contextual ?? [])],
         volumeChangeEventOptions: { enabled: !!o.current.onVolume, intervalMillis: 120 },
-        // Let people pause briefly mid-sentence without being cut off (Android; may be ignored by some recognizers).
-        androidIntentOptions: { EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS: o.current.continuous ? 2500 : 1400 },
       });
+      if (!o.current.continuous) {
+        // Nobody talks to a planner for 20 seconds in one go: finish with what we have.
+        timers.current.max = setTimeout(() => finishSoon(), 20000);
+      }
       return true;
     } catch (e: any) {
       setOwner(null);
+      setListening(false);
       setError(e?.message ?? 'unavailable');
       return false;
     }
-  }, [lang, myId]);
-
-  const stop = useCallback(() => {
-    if (owner !== myId) return;
-    try {
-      mod()?.stop();
-    } catch {}
-  }, [myId]);
+  }, [lang, myId, finishSoon]);
 
   const abort = useCallback(() => {
+    clearTimers();
     if (owner !== myId) return;
     try {
       mod()?.abort();
@@ -206,19 +292,67 @@ export function speechText(text: string) {
     .trim();
 }
 
+// ---------- Text to speech ----------
+let voices: Speech.Voice[] | null = null;
+async function loadVoices() {
+  if (voices?.length) return voices;
+  try {
+    voices = await Speech.getAvailableVoicesAsync();
+  } catch {
+    voices = [];
+  }
+  return voices;
+}
+const normLang = (l: string) => l.replace('_', '-').toLowerCase();
+
+/**
+ * Pick an installed voice for the language. Asking the engine for a language it has no voice for
+ * makes some Android phones stay silent, so we fall back to the device's default voice instead.
+ */
+async function voiceFor(lang: string): Promise<{ language?: string; voice?: string }> {
+  const list = await loadVoices();
+  if (!list.length) return { language: lang };
+  const want = normLang(lang);
+  const base = want.split('-')[0];
+  const local = (v: Speech.Voice) => !/network|online/i.test(v.identifier);
+  const ranked = [
+    ...list.filter((v) => normLang(v.language) === want && local(v)),
+    ...list.filter((v) => normLang(v.language) === want),
+    ...list.filter((v) => normLang(v.language).split('-')[0] === base && local(v)),
+    ...list.filter((v) => normLang(v.language).split('-')[0] === base),
+  ];
+  const best = ranked.find((v) => v.quality === Speech.VoiceQuality.Enhanced) ?? ranked[0];
+  if (best) return { language: best.language, voice: best.identifier };
+  // Hinglish & co: English voice reads Latin-script Hindi well enough; otherwise the device default.
+  const en = list.find((v) => normLang(v.language).startsWith('en-in')) ?? list.find((v) => normLang(v.language).startsWith('en'));
+  return en ? { language: en.language, voice: en.identifier } : {};
+}
+// Warm the cache early so the first reply isn't delayed.
+setTimeout(() => {
+  loadVoices().catch(() => {});
+}, 1500);
+
 /** Text-to-speech in the user's language. Resolves when speaking ends (or is stopped). */
-export function speak(text: string, lang: string, rate = 1): Promise<void> {
+export async function speak(text: string, lang: string, rate = 1): Promise<void> {
   const clean = speechText(text);
-  if (!clean) return Promise.resolve();
+  if (!clean) return;
   Speech.stop();
   const max = Platform.OS === 'android' ? Math.min(3900, Speech.maxSpeechInputLength || 3900) : 20000;
+  const chunk = clean.slice(0, max);
+  const pick = await voiceFor(lang).catch(() => ({ language: lang }));
   return new Promise((resolve) => {
+    let done = false;
     const end = () => {
+      if (done) return;
+      done = true;
+      clearTimeout(guard);
       setSpeaking(false);
       resolve();
     };
+    // Some engines never call onDone; never let the conversation hang on that.
+    const guard = setTimeout(end, 4000 + (chunk.length * 85) / Math.max(0.5, rate));
     setSpeaking(true);
-    Speech.speak(clean.slice(0, max), { language: lang, rate, pitch: 1.0, onDone: end, onStopped: end, onError: end });
+    Speech.speak(chunk, { ...pick, rate, pitch: 1.0, onDone: end, onStopped: end, onError: end });
   });
 }
 

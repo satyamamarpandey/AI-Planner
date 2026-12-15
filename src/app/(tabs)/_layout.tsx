@@ -23,6 +23,8 @@ interface TabDef {
 const ALL: Record<string, TabDef> = {
   index: { name: 'index', label: 'today', icon: 'sunny-outline', iconOn: 'sunny' },
   week: { name: 'week', label: 'myWeek', icon: 'calendar-outline', iconOn: 'calendar' },
+  reminders: { name: 'reminders', label: 'reminders', icon: 'notifications-outline', iconOn: 'notifications' },
+  wellness: { name: 'wellness', label: 'wellness', icon: 'heart-outline', iconOn: 'heart' },
   life: { name: 'life', label: 'life', icon: 'apps-outline', iconOn: 'apps' },
   groceries: { name: 'groceries', label: 'groceries', icon: 'cart-outline', iconOn: 'cart' },
   selfcare: { name: 'selfcare', label: 'skinHair', icon: 'sparkles-outline', iconOn: 'sparkles' },
@@ -35,11 +37,11 @@ const ALL: Record<string, TabDef> = {
 };
 
 /** Bottom bar on phones */
-const PHONE = ['index', 'week', 'life', 'coaches', 'me'];
+const PHONE = ['index', 'week', 'reminders', 'life', 'me'];
 /** Sidebar / top bar on tablets & desktop */
-const WIDE_NAV = ['index', 'week', 'groceries', 'selfcare', 'notes', 'money', 'rules', 'goals', 'coaches', 'me'];
+const WIDE_NAV = ['index', 'week', 'reminders', 'wellness', 'groceries', 'selfcare', 'notes', 'money', 'rules', 'goals', 'coaches', 'me'];
 /** Screens reached from the Life hub on phones */
-const LIFE_CHILDREN = ['groceries', 'selfcare', 'notes', 'money', 'rules', 'goals'];
+const LIFE_CHILDREN = ['wellness', 'groceries', 'selfcare', 'notes', 'money', 'rules', 'goals', 'coaches'];
 
 type BarProps = Parameters<NonNullable<React.ComponentProps<typeof Tabs>['tabBar']>>[0];
 

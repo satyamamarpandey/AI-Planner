@@ -2,7 +2,7 @@
 import { uid, useData } from '../store/data';
 import { todayKey } from './date';
 import { defaultRoutineDays, guessGroceryCat, monthKey } from './life';
-import type { Bill, Expense, GroceryCat, GroceryItem, Income, MoneyCat, Product, RoutineSection, RoutineStep, Rule } from './types';
+import type { Bill, Expense, GroceryCat, GroceryItem, Income, MoneyCat, Product, Reminder, RoutineSection, RoutineStep, Rule } from './types';
 
 const m = (fn: Parameters<ReturnType<typeof useData.getState>['mutate']>[0]) => useData.getState().mutate(fn);
 const norm = (s: string) => s.trim().toLowerCase();
@@ -173,4 +173,23 @@ export function toggleRuleKept(id: string, date = todayKey()) {
     const cur = d.rulesLog[date] ?? [];
     return { ...d, rulesLog: { ...d.rulesLog, [date]: cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id] } };
   });
+}
+
+// ---------- Reminders ----------
+export function addReminder(r: Reminder) {
+  m((d) => ({ ...d, reminders: [...d.reminders, r] }));
+  return r;
+}
+export function updateReminder(id: string, patch: Partial<Reminder>) {
+  m((d) => ({ ...d, reminders: d.reminders.map((r) => (r.id === id ? { ...r, ...patch } : r)) }));
+}
+export function deleteReminder(id: string) {
+  m((d) => ({ ...d, reminders: d.reminders.filter((r) => r.id !== id) }));
+}
+/** "Done" on a water reminder logs a glass. */
+export function logGlass() {
+  const st = useData.getState();
+  const glass = st.data?.settings.glassMl ?? 250;
+  st.updateDay(todayKey(), (cur) => ({ water: Math.max(0, (cur.water ?? 0) + glass) }));
+  return glass;
 }

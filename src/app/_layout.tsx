@@ -22,7 +22,8 @@ import {
   type NotifAction,
 } from '../lib/notifications';
 import { speak } from '../lib/voice';
-import { openJarvis } from '../store/ui';
+import { openJarvis, toast } from '../store/ui';
+import { logGlass } from '../lib/lifeOps';
 import type * as Notifications from 'expo-notifications';
 import { snoozeTask, toggleTask } from '../lib/tasks';
 import { useAuth } from '../store/auth';
@@ -45,6 +46,13 @@ function sayReminder(title: string, body: string) {
 function onNotifAction(action: NotifAction, data: any, content: { title: string; body: string }) {
   if (!notifReady || !useData.getState().data) {
     pending.push({ action, data, content });
+    return;
+  }
+  if (action === 'done' && data?.reminderId) {
+    if (data.rkind === 'water') {
+      const ml = logGlass();
+      toast(`💧 +${ml} ml`);
+    }
     return;
   }
   if (action === 'done' && data?.taskId) {
@@ -117,7 +125,8 @@ export default function RootLayout() {
         a.groceries !== b.groceries ||
         a.selfcare.days !== b.selfcare.days ||
         a.selfcare.products !== b.selfcare.products ||
-        a.rules !== b.rules
+        a.rules !== b.rules ||
+        a.reminders !== b.reminders
       )
         requestSync();
     });

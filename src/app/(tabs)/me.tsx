@@ -2,13 +2,14 @@ import Constants from 'expo-constants';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Platform, Pressable, ScrollView, View } from 'react-native';
-import { SmartRemindersCard, TimeField, VoiceCard } from '../../components/settingsCards';
-import { Btn, Chip, Field, Glass, Icon, Row, Screen, Segmented, Stepper, Toggle, Txt } from '../../components/ui';
+import { router } from 'expo-router';
+import { VoiceCard } from '../../components/settingsCards';
+import { Btn, Chip, Field, Glass, Icon, Row, Screen, Section, Segmented, Stepper, Toggle, Txt } from '../../components/ui';
 import { LANGUAGES, useT } from '../../i18n';
 import { chat, DEFAULT_MODELS, KEY_URLS, listModels, loadKey, saveKey, type ModelInfo } from '../../lib/ai';
 import { addDaysKey, sleepHours, todayKey } from '../../lib/date';
 import { exportCSV, exportICS, exportJSON, exportMarkdown, exportMoneyCSV, pickBackup } from '../../lib/export';
-import { ensurePermission, refreshCategory, rescheduleAllTasks, sendTest, syncSystemNotifications } from '../../lib/notifications';
+import { ensurePermission, refreshCategory, rescheduleAllTasks, syncSystemNotifications } from '../../lib/notifications';
 import type { AIProvider, Settings } from '../../lib/types';
 import { useAuth } from '../../store/auth';
 import { useData } from '../../store/data';
@@ -65,9 +66,12 @@ export default function Me() {
         <Field label={t('name')} value={name} onChangeText={setName} onBlur={() => useAuth.getState().updateProfile(name)} />
       </Glass>
 
-      <Insights />
+      <Section icon="📈" title={t('insights')}>
+        <Insights />
+      </Section>
 
       {/* Appearance & language */}
+      <Section icon="🎨" title={t('appearanceLang')} sub={`${t(s.theme === 'pearl' ? 'pearl' : s.theme === 'light' ? 'light' : s.theme === 'system' ? 'system' : 'dark')} · ${LANGUAGES.find((l) => l.code === s.lang)?.label ?? ''}`}>
       <Glass style={{ gap: 12 }}>
         <Txt v="label">🎨 {t('appearance')}</Txt>
         <Segmented
@@ -95,46 +99,21 @@ export default function Me() {
           ))}
         </Row>
       </Glass>
+      </Section>
 
-      <AISettings />
+      <Section icon="✨" title={t('ai')} sub={s.ai.provider === 'none' ? '—' : s.ai.provider === 'gemini' ? 'Gemini' : 'OpenRouter'}>
+        <AISettings />
+      </Section>
 
-      {/* Reminders */}
-      <Glass style={{ gap: 6 }}>
-        <Txt v="label">🔔 {t('reminders')}</Txt>
-        <Toggle label={`${t('morningPlan')} · ${s.morningPlanTime}`} value={s.dailyNudges} onChange={(v) => setAndSync({ dailyNudges: v })} hint={`${t('eveningReview')} · ${s.eveningReviewTime}`} />
-        {s.dailyNudges ? (
-          <Row>
-            <View style={{ flex: 1 }}>
-              <TimeField label={t('morningPlan')} value={s.morningPlanTime} onChange={(v) => setAndSync({ morningPlanTime: v })} placeholder="08:00" />
-            </View>
-            <View style={{ flex: 1 }}>
-              <TimeField label={t('eveningReview')} value={s.eveningReviewTime} onChange={(v) => setAndSync({ eveningReviewTime: v })} placeholder="21:30" />
-            </View>
-          </Row>
-        ) : null}
-        <Toggle label={t('waterReminders')} value={s.waterReminders} onChange={(v) => setAndSync({ waterReminders: v })} />
-        <Txt v="caption">{t('defaultReminder')}</Txt>
-        <Row gap={8} style={{ flexWrap: 'wrap' }}>
-          {[0, 5, 10, 15, 30, 60].map((m) => (
-            <Chip key={m} small label={m === 0 ? t('atTime') : t('minBefore', { n: m })} active={s.defaultRemindBefore === m} onPress={() => setSettings({ defaultRemindBefore: m })} />
-          ))}
-        </Row>
-        <Btn
-          small
-          kind="soft"
-          icon="notifications-outline"
-          title={t('testNotification')}
-          onPress={async () => {
-            const ok = await sendTest(s.lang);
-            if (!ok) toast(t('notifDenied'));
-          }}
-        />
-      </Glass>
+      <Section icon="🎙️" title={t('voiceAssistant')} sub={s.voice.assistantName}>
+        <VoiceCard />
+      </Section>
 
-      <VoiceCard />
-      <SmartRemindersCard />
+      <Section icon="🔔" title={t('reminders')} sub={t('remindersSub')} onPress={() => router.navigate('/reminders')} />
+
 
       {/* Targets */}
+      <Section icon="🎯" title={t('targetsFocus')}>
       <Glass style={{ gap: 4 }}>
         <Txt v="label">🎯 {t('targets')}</Txt>
         <Stepper label={t('waterGoal')} value={s.waterGoalMl} step={250} min={500} onChange={(v) => setSettings({ waterGoalMl: v })} />
@@ -146,8 +125,10 @@ export default function Me() {
         <Stepper label={t('focusLength')} value={s.pomodoro.focus} step={5} min={5} max={120} onChange={(v) => setSettings({ pomodoro: { ...s.pomodoro, focus: v } })} />
         <Stepper label={t('breakLength')} value={s.pomodoro.short} min={1} max={30} onChange={(v) => setSettings({ pomodoro: { ...s.pomodoro, short: v } })} />
       </Glass>
+      </Section>
 
       {/* Privacy */}
+      <Section icon="🔒" title={t('privacy')}>
       <Glass style={{ gap: 4 }}>
         <Txt v="label">🔒 {t('privacy')}</Txt>
         <Toggle
@@ -167,8 +148,10 @@ export default function Me() {
         <Toggle label={t('haptics')} value={s.haptics} onChange={(v) => setSettings({ haptics: v })} />
         <Toggle label={t('weekStartsMonday')} value={s.weekStartsMonday} onChange={(v) => setSettings({ weekStartsMonday: v })} />
       </Glass>
+      </Section>
 
       {/* Data */}
+      <Section icon="💾" title={t('data')} sub={t('dataDesc')}>
       <Glass style={{ gap: 10 }}>
         <Txt v="label">💾 {t('data')}</Txt>
         <Txt v="caption">{t('dataDesc')}</Txt>
@@ -199,6 +182,7 @@ export default function Me() {
           }
         />
       </Glass>
+      </Section>
 
       <Btn kind="ghost" icon="log-out-outline" title={t('signOut')} onPress={() => useAuth.getState().signOut()} />
       <Btn kind="danger" icon="trash-outline" title={t('deleteAll')} onPress={() => confirm(t('deleteAll'), t('deleteConfirm'), () => useAuth.getState().deleteAccount())} />

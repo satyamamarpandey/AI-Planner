@@ -17,10 +17,10 @@
  * `confidence: 'low'` means it fell through to the default; callers may ask the AI instead.
  */
 import { guessGroceryCat, parseGroceryInput } from './life';
-import type { GroceryCat, MoneyCat, RoutineSection } from './types';
+import type { GroceryCat, MoneyCat, ReminderKind, RoutineSection } from './types';
 
 export type QueryKind = 'briefing' | 'today' | 'tomorrow' | 'next' | 'overdue' | 'groceries' | 'money' | 'bills' | 'routine' | 'rules' | 'time' | 'help';
-export type Screen = 'index' | 'week' | 'life' | 'groceries' | 'selfcare' | 'money' | 'rules' | 'notes' | 'goals' | 'coaches' | 'me' | 'focus' | 'review';
+export type Screen = 'index' | 'week' | 'reminders' | 'wellness' | 'life' | 'groceries' | 'selfcare' | 'money' | 'rules' | 'notes' | 'goals' | 'coaches' | 'me' | 'focus' | 'review';
 
 export type Routed =
   | { kind: 'task'; text: string }
@@ -33,6 +33,7 @@ export type Routed =
   | { kind: 'log'; waterMl?: number; mood?: number; energy?: number; workout?: boolean; steps?: number }
   | { kind: 'focus'; minutes?: number; task?: string }
   | { kind: 'done'; match: string }
+  | { kind: 'reminder'; rkind: ReminderKind; title: string; everyMin: number; from?: string; until?: string }
   | { kind: 'routine'; section: RoutineSection }
   | { kind: 'query'; q: QueryKind }
   | { kind: 'navigate'; screen: Screen }
@@ -92,6 +93,8 @@ export function guessMoneyCat(text: string): MoneyCat {
 const STOP = /^(stop|cancel|that'?s (all|it)|thanks?( you)?|thank you|bye|goodbye|never ?mind|no thanks|bas|bas karo|ruko|theek hai bas|shukriya|dhanyavaad|gracias|adiós|adios|para|merci|au revoir|arrête|danke|tschüss|stopp|obrigad[oa]|tchau|terima kasih|sudah)[.!]?$/i;
 
 const NAV: [Screen, RegExp][] = [
+  ['reminders', /(reminders?|alarms?|recordatorios?|rappels?|erinnerungen|lembretes?|pengingat)/i],
+  ['wellness', /(wellness|water|sleep|health|bienestar|bien-être|gesundheit|bem-estar|kesehatan)/i],
   ['groceries', /(grocer(y|ies)|shopping( list)?|lista de (la )?compra|liste de courses|einkaufsliste|lista de compras|belanja)/i],
   ['money', /(money|budget|finances?|expenses?|spending|paisa|paise|hisaab|dinero|gastos|argent|dépenses|geld|ausgaben|dinheiro|keuangan)/i],
   ['selfcare', /(skin|skincare|hair|routine|rutina|peau|haut|pele|kulit)/i],
@@ -229,6 +232,10 @@ export function routeInput(input: string): RouteResult {
     if (hit && rest.split(' ').length <= 4) return hi({ kind: 'navigate', screen: hit[0] });
   }
 
+  // Repeating reminder: "remind me to drink water every 2 hours", "har 2 ghante paani yaad dilana"
+  const rem = repeatingReminder(t);
+  if (rem) return hi(rem);
+
   // Questions
   if (QUESTION.test(low) && !ADD_VERB.test(low)) {
     const q = QUERIES.find(([, re]) => re.test(low));
@@ -319,7 +326,50 @@ export function routeInput(input: string): RouteResult {
 }
 
 /** Lower-cased name of where something was saved, for toasts and spoken replies. */
+const EVERY =
+  /\b(?:every|each|har|cada|chaque|toutes les|tous les|alle|setiap|tiap)\s+(?:(\d+(?:[.,]\d+)?|an?|one|half an?|ek|aadha|una?|une?|eine?|uma?|satu)\s*)?(hours?|hrs?|h|ghante?|ghanta|minutes?|mins?|min|horas?|heures?|stunden?|stunde|jam|menit)\b|\b(hourly|har ghante|stündlich|cada hora|toutes les heures)\b/i;
+const WINDOW = /\b(?:from|between|se|de|von|dari)\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*(?:to|and|-|–|tak|a|à|bis|sampai|até)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i;
+const RKIND: [ReminderKind, RegExp][] = [
+  ['water', /(water|paani|pani|hydrate|agua|eau|wasser|água|air minum)/i],
+  ['stretch', /(stretch|stand up|posture|exercise|estira|étire|dehn|alongar|peregangan)/i],
+  ['eyes', /(\beyes?\b|screen break|aankh|ojos|yeux|augen|olhos|\bmata\b)/i],
+  ['medicine', /(medicine|meds|pills?|tablets?|dawai|dawa|medicina|médicament|medikament|remédio|obat)/i],
+  ['walk', /(\bwalk|tehel|caminar|marcher|spazier|caminhar|jalan)/i],
+];
+function hourOf(h: string, m: string | undefined, ap: string | undefined, pm: boolean) {
+  let hh = Number(h);
+  if (ap?.toLowerCase() === 'pm' && hh < 12) hh += 12;
+  if (ap?.toLowerCase() === 'am' && hh === 12) hh = 0;
+  if (!ap && pm && hh < 12) hh += 12;
+  return `${String(Math.min(23, hh)).padStart(2, '0')}:${(m ?? '00').padStart(2, '0')}`;
+}
+function repeatingReminder(t: string): Routed | null {
+  const e = EVERY.exec(t);
+  if (!e) return null;
+  let everyMin = 60;
+  if (!e[3]) {
+    const raw = (e[1] ?? '1').toLowerCase();
+    const n = /^(half|aadha)/.test(raw) ? 0.5 : /^\d/.test(raw) ? parseFloat(raw.replace(',', '.')) : 1;
+    everyMin = /^(m|min|menit)/i.test(e[2]) ? Math.round(n) : Math.round(n * 60);
+  }
+  everyMin = Math.max(15, Math.min(12 * 60, everyMin));
+  const w = WINDOW.exec(t);
+  // "from 9 to 9" → 09:00–21:00; an end hour not after the start means the evening.
+  const from = w ? hourOf(w[1], w[2], w[3], false) : undefined;
+  const until = w ? hourOf(w[4], w[5], w[6], !w[6] && Number(w[4]) <= Number(w[1])) : undefined;
+  const rkind = RKIND.find(([, re]) => re.test(t))?.[0] ?? 'custom';
+  const title = t
+    .replace(e[0], ' ')
+    .replace(w ? w[0] : /(?!)/, ' ')
+    .replace(/^(please\s+)?(remind me( to)?|reminder( to)?|set a reminder( to)?|recu[eé]rdame|rappelle-moi( de)?|erinnere mich( an| daran)?|lembre-me( de)?|ingatkan saya( untuk)?)\s*/i, '')
+    .replace(/\b(yaad dila(na|o|do|iye)?|remind me)\b/i, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s,.-]+|[\s,.-]+$/g, '');
+  return { kind: 'reminder', rkind, title: rkind === 'custom' ? title.charAt(0).toUpperCase() + title.slice(1) : '', everyMin, from, until };
+}
+
 export const ROUTE_SCREEN: Partial<Record<Routed['kind'], Screen>> = {
+  reminder: 'reminders',
   grocery: 'groceries',
   expense: 'money',
   bill: 'money',

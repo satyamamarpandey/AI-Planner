@@ -1,10 +1,11 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
-import { translate } from '../i18n';
+import { translate, type TKey } from '../i18n';
 import { useData } from '../store/data';
 import { combine, fromKey, timeToMin, toKey } from './date';
 import { fmtMoney, productStatus } from './life';
-import type { Settings, Task, VoiceSettings } from './types';
+import { reminderTimes } from './reminders';
+import type { Reminder, Settings, Task, VoiceSettings } from './types';
 
 const isWeb = Platform.OS === 'web';
 const CH_REMIND = 'reminders';
@@ -12,7 +13,7 @@ const CH_NUDGE = 'nudges';
 const CH_LIFE = 'life';
 const CATEGORY = 'taskactions';
 /** iOS keeps only the 64 soonest pending notifications. Leave room for recurring ones. */
-const MAX_TASK_REMINDERS = Platform.OS === 'ios' ? 40 : 150;
+const MAX_TASK_REMINDERS = Platform.OS === 'ios' ? 24 : 150;
 
 export type NotifAction = 'done' | 'snooze' | 'open';
 export type NotifHandler = (action: NotifAction, data: any, content: { title: string; body: string }) => void;
@@ -158,7 +159,7 @@ async function daily(time: string, title: string, body: string, data: Record<str
   const t = hm(time);
   if (!t) return null;
   return Notifications.scheduleNotificationAsync({
-    content: { title, body, data: { kind: 'system', ...data }, sound: true },
+    content: { title, body, data: { kind: 'system', ...data }, sound: true, categoryIdentifier: data.reminderId ? CATEGORY : undefined },
     trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, ...t, channelId },
   });
 }
@@ -168,7 +169,7 @@ async function weekly(weekday: number, time: string, title: string, body: string
   const t = hm(time);
   if (!t) return null;
   return Notifications.scheduleNotificationAsync({
-    content: { title, body, data: { kind: 'system', ...data }, sound: true },
+    content: { title, body, data: { kind: 'system', ...data }, sound: true, categoryIdentifier: data.reminderId ? CATEGORY : undefined },
     trigger: { type: Notifications.SchedulableTriggerInputTypes.WEEKLY, weekday: weekday + 1, ...t, channelId },
   });
 }
@@ -342,12 +343,41 @@ export function syncSystemNotifications(): Promise<string[]> {
       jobs.push(daily(settings.voice.briefingTime, translate(L, 'nBriefingTitle'), translate(L, 'nBriefingBody'), { jarvis: 'briefing' }));
     }
     if (settings.smart) jobs.push(...lifeReminders(settings));
+    jobs.push(...reminderJobs(d.reminders ?? [], L));
     const ids = (await Promise.all(jobs.map((j) => j.catch(() => null)))).filter((x): x is string => !!x);
     useData.getState().setSystemNotifIds(ids);
     return ids;
   });
   chain = run.catch(() => {});
   return run;
+}
+
+/** iOS keeps only 64 pending notifications in total; leave room for tasks and the rest. */
+const REMINDER_BUDGET = Platform.OS === 'ios' ? 28 : 400;
+
+export const reminderTitle = (r: Reminder, lang: string) => `${r.emoji} ${r.title || translate(lang, `rk_${r.kind}` as TKey)}`;
+
+function reminderJobs(list: Reminder[], L: string) {
+  const jobs: Promise<string | null>[] = [];
+  let budget = REMINDER_BUDGET;
+  for (const r of list) {
+    if (!r.enabled || !r.days.length) continue;
+    let times = reminderTimes(r);
+    const everyDay = r.days.length === 7;
+    const cost = (n: number) => n * (everyDay ? 1 : r.days.length);
+    // Over the iOS limit: keep every other slot rather than dropping whole reminders.
+    while (times.length > 1 && cost(times.length) > budget) times = times.filter((_, i) => i % 2 === 0);
+    if (cost(times.length) > budget) continue;
+    budget -= cost(times.length);
+    const title = reminderTitle(r, L);
+    const body = translate(L, `rkBody_${r.kind}` as TKey);
+    const data = { reminderId: r.id, rkind: r.kind };
+    for (const time of times) {
+      if (everyDay) jobs.push(daily(time, title, body, data, CH_REMIND));
+      else for (const day of r.days) jobs.push(weekly(day, time, title, body, data, CH_REMIND));
+    }
+  }
+  return jobs;
 }
 
 let syncTimer: ReturnType<typeof setTimeout> | null = null;

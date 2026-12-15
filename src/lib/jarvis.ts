@@ -10,7 +10,9 @@ import { useData } from '../store/data';
 import { askCoach, hasAI } from './assistant';
 import { addDaysKey, greetingKey, todayKey } from './date';
 import { fmtMoney, monthKey, summarizeMonth } from './life';
-import { addExpense, addGroceries, addRule, toggleStepDone, upsertBill, upsertIncome } from './lifeOps';
+import { addExpense, addGroceries, addReminder, addRule, toggleStepDone, upsertBill, upsertIncome } from './lifeOps';
+import { ensurePermission, syncSystemNotifications } from './notifications';
+import { intervalLabel, presetReminder } from './reminders';
 import { parseQuickAdd } from './nlp';
 import { routeInput, type RouteResult, type Screen } from './router';
 import { createTask, sortTasks, toggleTask } from './tasks';
@@ -36,6 +38,8 @@ const tr = (key: TKey, vars?: Record<string, string | number>) => translate(L(),
 const SCREEN_ROUTE: Record<Screen, string> = {
   index: '/',
   week: '/week',
+  reminders: '/reminders',
+  wellness: '/wellness',
   life: '/life',
   groceries: '/groceries',
   selfcare: '/selfcare',
@@ -51,6 +55,8 @@ const SCREEN_ROUTE: Record<Screen, string> = {
 const SCREEN_LABEL: Record<Screen, TKey> = {
   index: 'today',
   week: 'myWeek',
+  reminders: 'reminders',
+  wellness: 'wellness',
   life: 'life',
   groceries: 'groceries',
   selfcare: 'skinHair',
@@ -265,6 +271,27 @@ export function executeRouted(r: RouteResult): CommandResult {
       if (!task) return { kind: r.kind, reply: tr('jvNotFound', { t: r.match }), applied: [] };
       toggleTask(task.id);
       return { kind: r.kind, reply: tr('jvMarkedDone', { t: task.title }), applied: [`✅ ${task.title}`] };
+    }
+    case 'reminder': {
+      const base = presetReminder(r.rkind);
+      const rem = addReminder({
+        ...base,
+        mode: 'every',
+        everyMin: r.everyMin,
+        from: r.from ?? base.from,
+        until: r.until ?? base.until,
+        title: r.title,
+      });
+      const name = `${rem.emoji} ${rem.title || tr(`rk_${rem.kind}` as TKey)}`;
+      const every = intervalLabel(rem.everyMin, tr('hoursShort'), tr('minutesShort'));
+      ensurePermission().then((ok) => {
+        if (ok) syncSystemNotifications();
+      });
+      return {
+        kind: r.kind,
+        reply: tr('jvReminderSet', { t: rem.title || tr(`rk_${rem.kind}` as TKey), n: every, a: rem.from, b: rem.until }),
+        applied: [`🔔 ${name} · ${tr('everyN', { n: every })} · ${rem.from}–${rem.until}`],
+      };
     }
     case 'routine': {
       const day = st.data!.selfcare.days[new Date().getDay()];

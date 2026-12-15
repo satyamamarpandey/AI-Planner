@@ -2,6 +2,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Text, useWindowDimensions, View } from 'react-native';
+import { PageHeader } from '../../components/PageHeader';
 import { Btn, Glass, Icon, Row, Screen, Txt } from '../../components/ui';
 import { useT } from '../../i18n';
 import { COACHES, hasAI } from '../../lib/assistant';
@@ -22,8 +23,7 @@ export default function Coaches() {
 
   return (
     <Screen>
-      <Txt v="h1">{t('coaches')}</Txt>
-      <Txt v="sub">{t('coachesSub')}</Txt>
+      <PageHeader title={t('coaches')} sub={t('coachesSub')} />
       {!ready ? (
         <Glass style={{ gap: 10 }}>
           <Row>

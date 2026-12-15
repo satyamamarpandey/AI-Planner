@@ -292,7 +292,7 @@ export function SupplementsCard() {
         </Row>
         <IconBtn name="add" size={16} onPress={() => setAdding(true)} label={t('addSupplement')} />
       </Row>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 10 }}>
         {list.map((p) => {
           const on = taken.includes(p.id);
           return (

@@ -265,6 +265,8 @@ export function Chip({ label, active, onPress, icon, color, small }: { label: st
         alignItems: 'center',
         gap: 6,
         maxWidth: '100%',
+        // Never stretch to the parent's height (horizontal ScrollViews on Android do that).
+        alignSelf: 'center',
         paddingHorizontal: small ? 10 : 12,
         minHeight: small ? 30 : 36,
         borderRadius: 999,
@@ -446,3 +448,45 @@ export function Badge({ label, emoji, onPress }: { label: string; emoji?: string
   );
 }
 
+
+/** Settings group that stays folded until tapped, so long settings pages stay calm. */
+export function Section({ icon, title, sub, children, defaultOpen = false, onPress }: { icon: string; title: string; sub?: string; children?: React.ReactNode; defaultOpen?: boolean; onPress?: () => void }) {
+  const c = useTheme();
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <View style={{ gap: 10 }}>
+      <Pressable
+        onPress={() => (onPress ? onPress() : setOpen((o) => !o))}
+        accessibilityRole="button"
+        accessibilityState={onPress ? undefined : { expanded: open }}
+        style={({ pressed }) => ({
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 12,
+          minHeight: 60,
+          paddingHorizontal: 14,
+          paddingVertical: 10,
+          borderRadius: radius.lg,
+          backgroundColor: pressed ? c.cardStrong : c.card,
+          borderWidth: StyleSheet.hairlineWidth * 2,
+          borderColor: c.border,
+        })}>
+        <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: c.cardStrong, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ fontSize: 18 }}>{icon}</Text>
+        </View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Txt v="h3" numberOfLines={1}>
+            {title}
+          </Txt>
+          {sub ? (
+            <Txt v="caption" numberOfLines={1}>
+              {sub}
+            </Txt>
+          ) : null}
+        </View>
+        <Icon name={onPress ? 'chevron-forward' : open ? 'chevron-up' : 'chevron-down'} size={18} color={c.sub} />
+      </Pressable>
+      {open && !onPress ? children : null}
+    </View>
+  );
+}

@@ -3,6 +3,7 @@ import { randomUUID } from 'expo-crypto';
 import { create } from 'zustand';
 import { addDays, addDaysKey, fromKey, partForTime, toKey, todayKey } from '../lib/date';
 import { currencyFor, emptyMoney, emptySelfCare } from '../lib/life';
+import { presetReminder } from '../lib/reminders';
 import type {
   AppData,
   ChatMessage,
@@ -98,6 +99,7 @@ export function emptyData(lang = 'en'): AppData {
     money: emptyMoney(),
     rules: [],
     rulesLog: {},
+    reminders: [],
     systemNotifIds: [],
   };
 }
@@ -114,6 +116,7 @@ export function migrate(raw: Partial<AppData>, lang = 'en'): AppData {
       ai: { ...base.settings.ai, ...(raw.settings?.ai ?? {}) },
       voice: { ...base.settings.voice, ...(raw.settings?.voice ?? {}) },
       smart: { ...base.settings.smart, ...(raw.settings?.smart ?? {}) },
+      waterReminders: false,
     },
     tasks: (raw.tasks ?? []).map((t) => Object.assign({ tags: [], subtasks: [], repeat: 'none', calendar: 'personal', important: false, urgent: false, part: 'anytime' }, t)),
     supplements: raw.supplements ?? base.supplements,
@@ -123,6 +126,8 @@ export function migrate(raw: Partial<AppData>, lang = 'en'): AppData {
     money: { ...base.money, ...(raw.money ?? {}) },
     rules: raw.rules ?? [],
     rulesLog: raw.rulesLog ?? {},
+    // The old on/off "water reminders" switch becomes a real, editable reminder.
+    reminders: raw.reminders ?? (raw.settings?.waterReminders ? [presetReminder('water')] : []),
     version: DATA_VERSION,
   } as AppData;
 }

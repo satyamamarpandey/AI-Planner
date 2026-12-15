@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LANGUAGES, useT } from '../i18n';
 import { useAuth } from '../store/auth';
 import { useTheme } from '../theme';
-import { Backdrop, Btn, Chip, Field, Glass, Icon, Row, Txt } from './ui';
+import { Backdrop, Btn, Chip, Field, Glass, Icon, Txt } from './ui';
 
 export function Logo({ size = 56 }: { size?: number }) {
   const c = useTheme();
@@ -28,6 +28,12 @@ export function AuthForm({ mode }: { mode: 'signin' | 'signup' }) {
   const [show, setShow] = useState(false);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+
+  const eyeBtn = (
+    <Pressable onPress={() => setShow((v) => !v)} hitSlop={12} accessibilityRole="button" accessibilityLabel={show ? 'hide password' : 'show password'} style={{ padding: 6 }}>
+      <Icon name={show ? 'eye-off-outline' : 'eye-outline'} size={20} color={c.sub} />
+    </Pressable>
+  );
 
   const submit = async () => {
     setErr('');
@@ -57,7 +63,7 @@ export function AuthForm({ mode }: { mode: 'signin' | 'signup' }) {
             </Txt>
           </View>
 
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8, alignItems: 'center' }}>
             {LANGUAGES.map((l) => (
               <Chip key={l.code} small label={l.label} active={guestLang === l.code} onPress={() => useAuth.getState().setGuestLang(l.code)} />
             ))}
@@ -73,10 +79,21 @@ export function AuthForm({ mode }: { mode: 'signin' | 'signup' }) {
               secureTextEntry={!show}
               autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
               textContentType={mode === 'signup' ? 'newPassword' : 'password'}
-              right={<Pressable onPress={() => setShow((v) => !v)} hitSlop={10} accessibilityLabel="toggle password"><Icon name={show ? 'eye-off-outline' : 'eye-outline'} size={18} color={c.sub} /></Pressable>}
+              right={eyeBtn}
               onSubmitEditing={mode === 'signin' ? submit : undefined}
             />
-            {mode === 'signup' ? <Field label={t('confirmPassword')} value={pw2} onChangeText={setPw2} secureTextEntry={!show} onSubmitEditing={submit} /> : null}
+            {mode === 'signup' ? (
+              <Field
+                label={t('confirmPassword')}
+                value={pw2}
+                onChangeText={setPw2}
+                secureTextEntry={!show}
+                autoComplete="new-password"
+                textContentType="newPassword"
+                right={eyeBtn}
+                onSubmitEditing={submit}
+              />
+            ) : null}
             {err ? <Txt color={c.danger}>{err}</Txt> : null}
             <Btn title={mode === 'signin' ? t('signIn') : t('signUp')} onPress={submit} loading={busy} />
           </Glass>
@@ -86,12 +103,9 @@ export function AuthForm({ mode }: { mode: 'signin' | 'signup' }) {
               {mode === 'signin' ? t('noAccount') : t('haveAccount')}
             </Txt>
           </Link>
-          <Row style={{ justifyContent: 'center' }} gap={6}>
-            <Icon name="lock-closed-outline" size={13} color={c.faint} />
-            <Txt v="caption" style={{ textAlign: 'center', flexShrink: 1 }}>
-              {t('localAccountNote')}
-            </Txt>
-          </Row>
+          <Txt v="caption" style={{ textAlign: 'center', paddingHorizontal: 12 }}>
+            🔒 {t('localAccountNote')}
+          </Txt>
         </ScrollView>
       </KeyboardAvoidingView>
     </View>
